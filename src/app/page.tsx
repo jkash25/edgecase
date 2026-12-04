@@ -268,7 +268,7 @@ export default function Home() {
       }
 
       if (!data.matched) {
-        setErrorMessage("That answer isn't valid. Try another before time runs out.");
+        setErrorMessage("We don't recognize that answer yet. Try another before time runs out.");
         return;
       }
 

@@ -28,7 +28,7 @@ Points move the player **down the stack**, from the application layer toward sil
 - Result screen and a shareable stack-trace-style card (text and image)
 - Local streak tracking (local storage, no account)
 - Seeded content: ~30 days of prompts, hand-reviewed
-- Admin via the Supabase dashboard only
+- Private single-editor content dashboard for LLM-assisted review and scheduling; Supabase dashboard remains available for database operations
 
 **Out of scope for MVP** (do not build, but do not block them architecturally)
 - Accounts, friends, leaderboards
@@ -50,15 +50,15 @@ Points move the player **down the stack**, from the application layer toward sil
 
 ### 3.1 Answer tiers
 
-Tiers are computed from an answer's **share** of valid submissions for its prompt. Thresholds and points live in the `tier_config` table so they can be tuned without redeploying.
+Editors assign each accepted answer a tier before the prompt is published. Familiarity estimates can use text frequency, LLM-assisted comparison, and reviewer judgment. `tier_config` holds the points for each tier, while live answer shares are collected to inform future reviews.
 
-| Tier | Meaning | Starting min share | Points |
+| Tier | Meaning | Familiarity guidance | Points |
 |---|---|---|---|
-| Happy Path | The answer everyone gives | 25% | 10 |
-| Boilerplate | Common and expected | 8% | 30 |
-| Corner Case | Uncommon, needs real knowledge | 2% | 60 |
-| Heisenbug | Rare, few players find it | 0.5% | 85 |
-| Undefined Behavior | Almost nobody gave it | 0% | 100 |
+| Happy Path | The answer everyone gives | Most familiar / predictable | 10 |
+| Boilerplate | Common and expected | Familiar, but not the first answer | 30 |
+| Corner Case | Uncommon, needs real knowledge | Less familiar within this prompt | 60 |
+| Heisenbug | Rare, few players find it | Specialist or deep cut | 85 |
+| Undefined Behavior | Almost nobody gave it | Rare and satisfying to recall | 100 |
 
 ### 3.2 Descent zones
 
@@ -106,13 +106,13 @@ Keep secrets and the full answer list **server-side only**. The client must neve
 
 The Postgres schema is in `edge_case_schema.sql` (place it at `supabase/migrations/0001_init.sql`). Key points:
 
-- `prompts`, `answers`, `aliases`: a prompt has many canonical answers, each answer has many normalized aliases
-- `tier_config`: thresholds and points, editable without a deploy
+- `prompts`, `answers`, `answer_aliases`: a prompt has canonical answers with editorial tiers, source evidence, and normalized aliases
+- `tier_config`: tier point values and familiarity guidance, editable without a deploy
 - `daily_sets`: exactly 7 prompt IDs per UTC date
 - `submissions`: every typed answer, with `answer_id` null when unmatched and the final tier/points/share saved for completed prompts
-- `record_answer_submission()`: atomically records attempts, updates live counts, computes the share, and locks the result tier
+- `record_answer_submission()`: atomically records attempts, updates live counts, snapshots the share, and saves the preassigned tier
 
-**Seeding:** each answer has a `seed_weight` (an estimated popularity prior) that real player data gradually outweighs. The seed weights in the schema file are rough placeholders. Do not treat them as real data.
+**Seeding:** each answer has a provisional `seed_weight` to help reviewers compare familiarity. It is not a live scoring input. Live counts are evidence for future tier reviews, not a way to change scores within the current daily set.
 
 ### 6.1 API routes (Next.js route handlers)
 
@@ -137,9 +137,9 @@ Unmatched submissions are the content-growth loop: periodically review the most 
 
 ### 6.3 Tier and score computation
 
-On each valid match, the `record_answer_submission()` transaction increments `answers.live_count`, computes the answer's share using its seed weight and live count, maps that share through `tier_config`, and stores the awarded tier, points, and share. The tier and points shown to a player stay fixed after the answer is accepted.
+Before a daily set is published, editors assign a tier to every accepted answer. The `record_answer_submission()` transaction increments `answers.live_count`, computes and saves the answer's current share for analysis, and awards points from the answer's preassigned tier. Live counts help editors calibrate future sets; they do not change a tier during a published set. `seed_weight` and the `tier_config` share anchors are review guidance, not live scoring inputs.
 
-**Fairness note:** the tier a player sees is based on the share at the time they answer. Do not retroactively change a finished run's score, since the share card has to stay stable once posted.
+**Fairness note:** every player answering the same published version of a prompt receives the same tier for the same answer. Tier revisions apply to a future version or reuse of that prompt, never retroactively to a completed run.
 
 ## 7. Daily system
 

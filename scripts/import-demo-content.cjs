@@ -79,6 +79,9 @@ async function main() {
         text: prompt.text,
         category: prompt.category,
         status: "live",
+        scope_notes: prompt.scopeNotes ?? "",
+        exclusions: prompt.exclusions ?? [],
+        source_strategy: prompt.sourceStrategy ?? "",
       }),
     });
 
@@ -89,6 +92,9 @@ async function main() {
         prompt_id: prompt.id,
         canonical: answer.canonical,
         note: answer.note,
+        tier: answer.tier,
+        familiarity_score: answer.familiarityScore ?? null,
+        editorial_notes: answer.editorialNotes ?? "",
         seed_weight: seedWeightByTier[answer.tier],
       }))),
     });
@@ -118,6 +124,25 @@ async function main() {
       headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
       body: JSON.stringify(aliases),
     });
+
+    const sources = prompt.answers.flatMap((answer) => {
+      const answerId = answerIdByCanonical.get(answer.canonical);
+      return (answer.sources ?? []).map((source) => ({
+        prompt_id: prompt.id,
+        answer_id: answerId,
+        source_kind: source.kind,
+        source_ref: source.ref,
+        source_title: source.title,
+        evidence_note: source.evidenceNote ?? "",
+      }));
+    });
+    if (sources.length > 0) {
+      await rest("answer_sources?on_conflict=answer_id,source_kind,source_ref", {
+        method: "POST",
+        headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
+        body: JSON.stringify(sources),
+      });
+    }
     process.stdout.write(`Imported ${prompt.id}: ${prompt.answers.length} answers\n`);
   }
 

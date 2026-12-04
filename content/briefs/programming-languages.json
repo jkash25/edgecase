@@ -1,0 +1,21 @@
+{
+  "id": "programming-languages",
+  "goal": "Build a broad, clearly qualified daily trivia prompt with both familiar and niche answers.",
+  "topic": "Programming languages",
+  "audience": "People with a mix of general and professional computer science knowledge.",
+  "promptRequirements": [
+    "The answer must be a programming language, not a framework, library, markup language, or shell.",
+    "Allow general-purpose and domain-specific languages.",
+    "Prefer a prompt that can support many defensible answers, including lesser-known languages."
+  ],
+  "exclusions": ["Frameworks", "Libraries", "Markup languages", "Shells unless they are also independently classified as programming languages"],
+  "editorialNotes": "Review the source records carefully. Wikidata instance-of relations can be incomplete or inconsistent; only approve candidates that satisfy the wording.",
+  "sourceQueries": [
+    {
+      "id": "wikidata-programming-languages",
+      "kind": "wikidata_sparql",
+      "title": "Wikidata programming language records",
+      "query": "SELECT ?item ?itemLabel ?itemDescription WHERE { ?item wdt:P31 wd:Q9143 . SERVICE wikibase:label { bd:serviceParam wikibase:language \"en\". } } LIMIT 300"
+    }
+  ]
+}

@@ -67,6 +67,149 @@ input:focus-visible {
   overflow: hidden;
 }
 
+.admin-shell {
+  width: min(1320px, calc(100% - 48px));
+  margin: 0 auto;
+  padding: 52px 0 90px;
+}
+
+.admin-panel {
+  border: 1px solid var(--line);
+  background: rgba(17, 22, 26, 0.94);
+  padding: 26px;
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.2);
+}
+
+.admin-login {
+  width: min(520px, 100%);
+  margin: 10vh auto;
+  padding: clamp(28px, 6vw, 54px);
+}
+
+.admin-brand {
+  color: var(--ink);
+  font: 800 14px var(--font-mono);
+  letter-spacing: 0.16em;
+  text-decoration: none;
+}
+
+.admin-brand span { color: var(--accent); }
+
+.admin-eyebrow {
+  color: var(--accent);
+  font: 700 10px var(--font-mono);
+  letter-spacing: 0.19em;
+  text-transform: uppercase;
+}
+
+.admin-shell h1,
+.admin-shell h2,
+.admin-shell p { margin-top: 0; }
+
+.admin-shell h1 {
+  margin-bottom: 14px;
+  font-size: clamp(30px, 5vw, 54px);
+  letter-spacing: -0.05em;
+}
+
+.admin-shell h2 {
+  margin-bottom: 0;
+  font-size: clamp(18px, 2.3vw, 25px);
+  letter-spacing: -0.035em;
+}
+
+.admin-login > p:not(.admin-eyebrow) { color: #9da5a8; line-height: 1.6; }
+.admin-login form { display: grid; gap: 12px; margin-top: 30px; }
+.admin-login label, .admin-form label, .admin-inline-upload label, .admin-schedule-fields label { color: #a9b0b1; font: 11px var(--font-mono); letter-spacing: 0.06em; }
+.admin-shell input, .admin-shell select, .admin-code {
+  width: 100%;
+  border: 1px solid rgba(235, 239, 236, 0.14);
+  border-radius: 2px;
+  background: #0c1012;
+  color: var(--ink);
+}
+.admin-shell input, .admin-shell select { min-height: 44px; padding: 10px 12px; }
+.admin-code {
+  display: block;
+  min-height: 240px;
+  padding: 14px;
+  resize: vertical;
+  font: 12px/1.55 var(--font-mono);
+  tab-size: 2;
+}
+.admin-primary, .admin-secondary, .admin-quiet {
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid transparent;
+  border-radius: 2px;
+  cursor: pointer;
+  font: 700 10px var(--font-mono);
+  letter-spacing: 0.1em;
+}
+.admin-primary { color: #11150e; background: var(--accent); }
+.admin-primary:hover { background: #d8ff8e; }
+.admin-secondary { color: var(--ink); background: #222a2d; border-color: var(--line); }
+.admin-quiet { color: #a8afb0; background: transparent; border-color: var(--line); }
+.admin-primary:disabled, .admin-secondary:disabled { opacity: 0.55; cursor: wait; }
+.admin-header { display: flex; justify-content: space-between; align-items: flex-start; margin: 0 0 30px; }
+.admin-header h1 { margin-bottom: 0; }
+.admin-header .admin-eyebrow { margin: 28px 0 8px; }
+.admin-section-head { display: flex; gap: 18px; align-items: center; justify-content: space-between; margin-bottom: 22px; }
+.admin-section-head .admin-eyebrow { margin: 0 0 8px; }
+.admin-section-head h2 b { margin-left: 8px; color: var(--accent); font: 12px var(--font-mono); }
+.admin-muted, .admin-review-note { color: #828b8e; font: 11px/1.6 var(--font-mono); }
+.admin-generate { margin-bottom: 22px; }
+.admin-form { display: grid; gap: 12px; }
+.admin-form label span { color: #778083; }
+.admin-inline-upload { display: flex; flex-wrap: wrap; gap: 10px 20px; align-items: center; margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--line); }
+.admin-inline-upload input { width: auto; min-height: auto; padding: 4px; color: #90999b; }
+.admin-workspace { display: grid; grid-template-columns: minmax(260px, 0.82fr) minmax(0, 1.6fr); gap: 22px; align-items: start; }
+.admin-queue, .admin-review { min-width: 0; }
+.admin-batch { border-top: 1px solid var(--line); }
+.admin-batch-title, .admin-candidate-link { width: 100%; display: flex; align-items: center; gap: 10px; border: 0; color: #c7cdcb; text-align: left; cursor: pointer; }
+.admin-batch-title { justify-content: space-between; min-height: 48px; background: transparent; }
+.admin-batch-title strong { font: 700 11px var(--font-mono); }
+.admin-batch-title span { color: #758084; font: 9px var(--font-mono); }
+.admin-batch-title.is-selected { color: var(--accent); }
+.admin-candidate-link { min-height: 42px; padding: 8px 10px; background: #0d1214; font-size: 12px; line-height: 1.4; }
+.admin-candidate-link span:first-child { color: var(--accent); font: 13px var(--font-mono); }
+.admin-candidate-link.is-selected { background: rgba(197, 243, 107, 0.1); color: var(--ink); }
+.admin-candidate-editor { min-height: 530px; margin: 15px 0; }
+.admin-review-note { margin: 16px 0; }
+.admin-schedule-form { margin-top: 26px; padding-top: 22px; border-top: 1px solid var(--line); }
+.admin-schedule-form .admin-eyebrow { margin-bottom: 14px; }
+.admin-schedule-fields { display: grid; grid-template-columns: 1fr 140px; gap: 12px; margin-bottom: 14px; }
+.admin-schedule-fields label { display: grid; gap: 8px; }
+.admin-schedule-form .admin-primary { width: 100%; }
+.admin-schedule-form .admin-muted { margin: 10px 0 0; }
+.admin-upcoming { margin-top: 22px; }
+.admin-schedule-list { display: grid; }
+.admin-schedule-row { display: grid; grid-template-columns: 120px 44px minmax(0, 1fr) 150px; gap: 14px; align-items: center; min-height: 48px; border-top: 1px solid var(--line); color: #c1c8c6; font-size: 12px; }
+.admin-schedule-row time, .admin-slot, .admin-schedule-row small { color: #899294; font: 10px var(--font-mono); }
+.admin-slot { color: var(--accent); }
+.admin-schedule-row small { text-align: right; }
+.admin-empty { padding: 14px 0; color: #7f888b; font-size: 13px; line-height: 1.6; }
+.admin-alert { margin: 0 0 16px; padding: 12px 14px; border: 1px solid var(--line); font: 12px var(--font-mono); }
+.admin-error { color: #ff927f; border-color: rgba(255, 146, 127, 0.3); }
+.admin-notice { color: var(--accent); border-color: rgba(197, 243, 107, 0.28); }
+
+@media (max-width: 860px) {
+  .admin-shell { width: min(100% - 28px, 650px); padding-top: 28px; }
+  .admin-workspace { grid-template-columns: 1fr; }
+  .admin-header { gap: 16px; }
+  .admin-header h1 { max-width: 470px; }
+  .admin-panel { padding: 20px; }
+}
+
+@media (max-width: 520px) {
+  .admin-shell { width: calc(100% - 20px); }
+  .admin-panel { padding: 16px; }
+  .admin-section-head { align-items: flex-start; }
+  .admin-schedule-row { grid-template-columns: 90px 30px minmax(0, 1fr); gap: 8px; padding: 8px 0; }
+  .admin-schedule-row small { display: none; }
+  .admin-schedule-fields { grid-template-columns: 1fr 100px; }
+}
+
 .topbar {
   height: 82px;
   display: grid;

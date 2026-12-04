@@ -87,13 +87,16 @@ export async function loadDailyPrompts(date = currentGameDate()): Promise<Public
   );
 
   if (currentSet.length === 0) {
-    const livePrompts = await requestSupabase<PublicPrompt[]>(
-      "prompts?select=id,text,category&status=eq.live",
-    );
-    if (livePrompts.length < 7) {
+    const [livePrompts, scheduledForLater] = await Promise.all([
+      requestSupabase<PublicPrompt[]>("prompts?select=id,text,category&status=eq.live"),
+      requestSupabase<{ prompt_id: string }[]>(`daily_sets?select=prompt_id&game_date=gt.${date}`),
+    ]);
+    const reservedPromptIds = new Set(scheduledForLater.map((row) => row.prompt_id));
+    const availablePrompts = livePrompts.filter((prompt) => !reservedPromptIds.has(prompt.id));
+    if (availablePrompts.length < 7) {
       throw new Error("At least seven live prompts are needed to start the daily dive.");
     }
-    const chosen = dateSeededOrder(date, livePrompts).slice(0, 7);
+    const chosen = dateSeededOrder(date, availablePrompts).slice(0, 7);
     await requestSupabase<undefined>("daily_sets?on_conflict=game_date,position", {
       method: "POST",
       headers: { Prefer: "resolution=ignore-duplicates,return=minimal" },
@@ -104,7 +107,7 @@ export async function loadDailyPrompts(date = currentGameDate()): Promise<Public
       }))),
     });
   } else if (currentSet.length !== 7) {
-    throw new Error("Today's daily set is incomplete. Complete it in the Supabase dashboard.");
+    throw new Error("Today's daily set is incomplete. Complete all seven editorial schedule slots first.");
   }
 
   const rows = await requestSupabase<{ position: number; prompt: PublicPrompt | null }[]>(
@@ -117,7 +120,7 @@ export async function loadDailyPrompts(date = currentGameDate()): Promise<Public
 }
 
 export async function loadPublicTiers(): Promise<PublicTier[]> {
-  return requestSupabase<PublicTier[]>("tier_config?select=tier,points&order=min_share.desc");
+  return requestSupabase<PublicTier[]>("tier_config?select=tier,points&order=points.asc");
 }
 
 export async function loadPlayerProgress(

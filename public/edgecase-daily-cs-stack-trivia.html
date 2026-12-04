@@ -1,0 +1,2499 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EdgeCase — Descend the Stack</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700;800&family=Press+Start+2P&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --pixel-border: 3px;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      padding: 0;
+      font-family: 'JetBrains Mono', monospace;
+      background-color: #0b1021;
+      color: #f8fafc;
+      overflow-x: hidden;
+      min-height: 100vh;
+    }
+
+    .font-pixel {
+      font-family: 'Press Start 2P', monospace;
+    }
+
+    .font-silk {
+      font-family: 'Silkscreen', monospace;
+    }
+
+    .font-code {
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    /* Crisp pixel canvas rendering */
+    #stackCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      z-index: 0;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+      pointer-events: none;
+    }
+
+    /* Pixel-art stepped borders and hard drop shadows */
+    .pixel-panel {
+      background: rgba(13, 19, 38, 0.90);
+      backdrop-filter: blur(8px);
+      border: 3px solid #334155;
+      box-shadow:
+        0 0 0 3px #090d1a,
+        6px 6px 0px 0px rgba(0, 0, 0, 0.65);
+      border-radius: 6px;
+    }
+
+    .pixel-panel-light {
+      background: rgba(255, 255, 255, 0.94);
+      color: #0f172a;
+      border: 3px solid #1e293b;
+      box-shadow:
+        0 0 0 3px #cbd5e1,
+        6px 6px 0px 0px rgba(15, 23, 42, 0.35);
+      border-radius: 6px;
+    }
+
+    .pixel-btn {
+      font-family: 'Silkscreen', monospace;
+      border: 3px solid #0f172a;
+      box-shadow: 0 4px 0 #0f172a;
+      transition: transform 0.08s ease, box-shadow 0.08s ease, filter 0.12s ease;
+      cursor: pointer;
+      user-select: none;
+      border-radius: 4px;
+    }
+
+    .pixel-btn:hover:not(:disabled) {
+      filter: brightness(1.08);
+      transform: translateY(-1px);
+      box-shadow: 0 5px 0 #0f172a;
+    }
+
+    .pixel-btn:active:not(:disabled) {
+      transform: translateY(3px);
+      box-shadow: 0 1px 0 #0f172a;
+    }
+
+    .pixel-btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    /* Undefined Behavior (100pt) Glitch & Chromatic Sparkle Badge */
+    @keyframes ub-glitch {
+      0%, 100% {
+        text-shadow: -2px 0 #ff0055, 2px 0 #00f5d4;
+        transform: translate(0, 0);
+      }
+      20% {
+        text-shadow: 2px 0 #ff0055, -2px 0 #00f5d4;
+        transform: translate(-1px, 1px);
+      }
+      40% {
+        text-shadow: -2px -1px #ffd166, 2px 1px #ff0055;
+        transform: translate(1px, -1px);
+      }
+      60% {
+        text-shadow: 1px 1px #00f5d4, -1px -1px #ffd166;
+        transform: translate(0, 1px);
+      }
+      80% {
+        text-shadow: -1px 0 #ff0055, 1px 0 #00f5d4;
+        transform: translate(1px, 0);
+      }
+    }
+
+    @keyframes ub-border-pulse {
+      0%, 100% {
+        box-shadow: 0 0 14px rgba(244, 63, 94, 0.7), inset 0 0 10px rgba(251, 191, 36, 0.35);
+        border-color: #fb7185;
+      }
+      50% {
+        box-shadow: 0 0 22px rgba(251, 191, 36, 0.85), inset 0 0 14px rgba(244, 63, 94, 0.5);
+        border-color: #fcd34d;
+      }
+    }
+
+    .ub-badge-glow {
+      animation: ub-border-pulse 1.6s infinite ease-in-out;
+    }
+
+    .ub-text-glitch {
+      animation: ub-glitch 2.2s infinite steps(2);
+    }
+
+    /* Subtle CRT scanline overlay for deep layers */
+    .crt-overlay {
+      background: linear-gradient(
+        rgba(18, 16, 16, 0) 50%,
+        rgba(0, 0, 0, 0.16) 50%
+      );
+      background-size: 100% 4px;
+      pointer-events: none;
+    }
+
+    /* Bobbing explorer animation */
+    @keyframes float-bob {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-5px); }
+    }
+    .animate-bob {
+      animation: float-bob 2s ease-in-out infinite;
+    }
+
+    @keyframes pop-in {
+      0% { transform: scale(0.88); opacity: 0; }
+      70% { transform: scale(1.03); opacity: 1; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .animate-pop {
+      animation: pop-in 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    /* Compact translucent card mode while camera is scrolling */
+    .stage-diving {
+      opacity: 0.22;
+      transform: scale(0.97) translateY(8px);
+      pointer-events: none;
+    }
+
+    /* Custom scrollbar for drawers */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0f172a;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #334155;
+      border-radius: 4px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #475569;
+    }
+    /* Frontend pass: put the question first and keep the play surface compact. */
+    #viewPlay {
+      border-color: rgba(251, 191, 36, 0.62);
+      box-shadow: 0 0 0 3px #090d1a, 8px 8px 0 rgba(0, 0, 0, 0.56), 0 0 32px rgba(251, 191, 36, 0.08);
+    }
+
+    #promptCard {
+      background: linear-gradient(145deg, rgba(15, 23, 42, 0.98), rgba(8, 13, 28, 0.96));
+      border-color: rgba(251, 191, 36, 0.66);
+      box-shadow: inset 4px 0 0 rgba(251, 191, 36, 0.88);
+      padding: clamp(1.1rem, 3vw, 1.6rem);
+    }
+
+    #promptText {
+      font-size: clamp(1.1rem, 2.6vw, 1.55rem);
+      line-height: 1.55;
+      text-wrap: pretty;
+    }
+
+    #promptHint {
+      max-width: 62ch;
+      line-height: 1.65;
+    }
+
+    #answerInput {
+      min-height: 3.35rem;
+      border-color: rgba(148, 163, 184, 0.72);
+      box-shadow: inset 0 0 0 1px rgba(15, 23, 42, 0.8);
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    #answerInput:focus {
+      border-color: #fbbf24;
+      box-shadow: 0 0 0 3px rgba(251, 191, 36, 0.18);
+    }
+
+    #inputBox form button[type="submit"] {
+      min-height: 3.35rem;
+      letter-spacing: 0.04em;
+    }
+
+    :where(button, input):focus-visible {
+      outline: 3px solid #fde047;
+      outline-offset: 3px;
+    }
+
+    @media (max-width: 639px) {
+      #duckSkyline {
+        height: 2.5rem;
+      }
+
+      main > aside {
+        order: 2;
+        padding: 0.65rem 0.75rem;
+      }
+
+      main > section {
+        order: 1;
+      }
+
+      #stackLadder {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 0.35rem;
+      }
+
+      #stackLadder button {
+        min-width: 0;
+        padding: 0.4rem 0.35rem;
+      }
+
+      #stackLadder button > div {
+        gap: 0.3rem;
+      }
+
+      #stackLadder button > div > span:last-child {
+        font-size: 9px;
+      }
+
+      #viewPlay {
+        padding: 1rem;
+      }
+
+      #viewPlay > div:first-child {
+        margin-bottom: 0.65rem;
+      }
+
+      #promptCard {
+        margin-bottom: 0.8rem;
+      }
+
+      #viewPlay form {
+        gap: 0.65rem;
+      }
+
+      #viewPlay form button[type="submit"] {
+        width: 100%;
+      }
+
+      #inputBox > .flex.items-center.justify-between {
+        align-items: flex-start;
+        gap: 0.75rem;
+      }
+
+      #inputBox > .flex.items-center.justify-between > span {
+        max-width: 62%;
+        line-height: 1.5;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        scroll-behavior: auto !important;
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+      }
+    }
+  </style>
+</head>
+<body class="relative selection:bg-amber-400 selection:text-slate-950">
+
+  <!-- Full-viewport Pixel-Art Stack Canvas -->
+  <canvas id="stackCanvas"></canvas>
+
+  <!-- Subtle CRT Scanline Layer (intensity scales dynamically with stack depth) -->
+  <div id="crtOverlay" class="fixed inset-0 z-[1] crt-overlay opacity-10 transition-opacity duration-700"></div>
+
+  <!-- Toast / Message Banner (replaces alert()) -->
+  <div id="toastBanner" class="fixed top-20 left-1/2 -translate-x-1/2 z-50 hidden">
+    <div class="pixel-panel px-4 py-2.5 border-amber-400 text-amber-300 font-silk text-xs sm:text-sm flex items-center gap-2 shadow-2xl">
+      <span id="toastIcon">⚡</span>
+      <span id="toastText">Copied to clipboard!</span>
+    </div>
+  </div>
+
+  <!-- Live Descent Callout Banner (Floats cleanly above the diving rubber duck during camera scroll) -->
+  <div id="diveOverlayBanner" class="fixed top-20 sm:top-24 left-1/2 -translate-x-1/2 z-40 hidden pointer-events-none w-[92%] max-w-md text-center animate-pop">
+    <div id="diveBannerCard" class="pixel-panel px-4 py-3 border-2 border-amber-400 shadow-2xl">
+      <div class="flex items-center justify-center gap-2">
+        <span id="diveBannerTier" class="font-pixel text-xs sm:text-sm text-amber-300">UNDEFINED BEHAVIOR!</span>
+        <span id="diveBannerPts" class="font-pixel text-xs sm:text-sm text-emerald-400">+100 PTS</span>
+      </div>
+      <div id="diveBannerSub" class="font-silk text-[11px] text-slate-200 mt-1">
+        ▼ DIVING TO 100 PTS...
+      </div>
+    </div>
+  </div>
+
+  <!-- Main App Shell -->
+  <div class="relative z-10 min-h-screen flex flex-col justify-between px-3 sm:px-6 py-3 sm:py-4 max-w-6xl mx-auto">
+
+    <!-- TOP HUD BAR (Wonderhop-inspired clean floating header) -->
+    <header class="w-full flex flex-wrap items-center justify-between gap-2 sm:gap-4 mb-2">
+      <!-- Brand + Pixel Rubber Duck Logo -->
+      <button onclick="resetToTitle()" class="pixel-panel px-3 py-2 flex items-center gap-2.5 hover:border-amber-400 transition-colors text-left group">
+        <!-- Inline Pixel Rubber Duck SVG -->
+        <svg width="28" height="28" viewBox="0 0 16 16" class="shrink-0 group-hover:scale-110 transition-transform" shape-rendering="crispEdges">
+          <!-- Duck head -->
+          <rect x="7" y="2" width="5" height="4" fill="#facc15"/>
+          <rect x="6" y="3" width="1" height="3" fill="#facc15"/>
+          <!-- Eye -->
+          <rect x="10" y="3" width="1" height="1" fill="#0f172a"/>
+          <!-- Orange Beak -->
+          <rect x="12" y="4" width="3" height="2" fill="#f97316"/>
+          <!-- Duck body -->
+          <rect x="3" y="6" width="9" height="5" fill="#facc15"/>
+          <rect x="2" y="7" width="1" height="3" fill="#eab308"/>
+          <rect x="4" y="11" width="7" height="1" fill="#ca8a04"/>
+          <!-- Wing -->
+          <rect x="5" y="7" width="4" height="3" fill="#eab308"/>
+          <rect x="6" y="8" width="2" height="1" fill="#fef08a"/>
+        </svg>
+        <div>
+          <div class="font-pixel text-xs sm:text-sm text-white tracking-tight leading-none">EdgeCase</div>
+          <div class="font-silk text-[10px] text-slate-400 mt-1">DAILY DIVE #042</div>
+        </div>
+      </button>
+
+      <!-- Center HUD Pill: Round + Current Stack Layer -->
+      <div class="pixel-panel px-3 sm:px-4 py-2 flex items-center gap-3 sm:gap-4 order-3 sm:order-2 w-full sm:w-auto justify-between sm:justify-center">
+        <div class="flex items-center gap-2">
+          <span class="font-silk text-[11px] text-slate-400">PROMPT</span>
+          <span id="hudRound" class="font-pixel text-xs sm:text-sm text-amber-400">1/7</span>
+        </div>
+        <div class="h-4 w-[2px] bg-slate-700"></div>
+        <div class="flex items-center gap-2">
+          <span id="hudLayerDot" class="w-2.5 h-2.5 inline-block bg-sky-400 border border-white"></span>
+          <span id="hudLayerName" class="font-silk text-xs sm:text-sm font-bold text-sky-300 uppercase tracking-wide">
+            L1: APPLICATION
+          </span>
+        </div>
+      </div>
+
+      <!-- Right HUD: Score + How to Play -->
+      <div class="flex items-center gap-2 order-2 sm:order-3">
+        <div class="pixel-panel px-3 py-2 flex items-center gap-2">
+          <span class="font-silk text-[11px] text-slate-400">SCORE</span>
+          <span id="hudScore" class="font-pixel text-xs sm:text-sm text-emerald-400">0</span>
+          <span class="font-silk text-[10px] text-slate-500">/700</span>
+        </div>
+        <button onclick="toggleRulesModal(true)" aria-label="How to play" class="pixel-panel px-2.5 py-2 font-pixel text-xs text-slate-300 hover:text-amber-300 hover:border-amber-400 transition-colors">
+          ?
+        </button>
+      </div>
+    </header>
+
+    <!-- DEDICATED MASCOT SKYLINE / DIVE WINDOW (Keeps the pixel rubber duck unobscured above the prompt card) -->
+    <div id="duckSkyline" class="w-full h-24 sm:h-28 pointer-events-none flex items-end justify-center">
+      <div class="px-2.5 py-0.5 rounded bg-slate-950/65 border border-slate-700/70 font-code text-[10px] text-slate-300 mb-1">
+        <span id="duckStatusTag">🦆 DUCK.EXE // IDLE AT 0 PTS</span>
+      </div>
+    </div>
+
+    <!-- MIDDLE STAGE: Left Stack Elevation Meter + Center Playable Card -->
+    <main class="w-full flex-1 flex flex-col lg:flex-row items-center justify-center gap-4 lg:gap-6 my-auto py-1">
+
+      <!-- LEFT VERTICAL STACK DEPTH METER (Desktop & Tablet sidebar, compact strip on mobile) -->
+      <aside class="w-full lg:w-64 pixel-panel p-3 shrink-0">
+        <div class="flex items-center justify-between mb-2 pb-1.5 border-b-2 border-slate-800">
+          <span class="font-silk text-xs font-bold text-slate-300 tracking-wider">▼ SYSTEM STACK</span>
+          <span id="meterDepthTag" class="font-code text-[11px] text-sky-400 font-bold">0 PTS / RING 3</span>
+        </div>
+        <!-- Stack Layers List (Top = Application 0, Bottom = Silicon 640) -->
+        <div id="stackLadder" class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-1 gap-1.5">
+          <!-- Populated dynamically by JS -->
+        </div>
+      </aside>
+
+      <!-- CENTER GAME STAGE CARD -->
+      <section id="centerStageCard" class="w-full max-w-2xl transition-all duration-300">
+
+        <!-- VIEW 1: TITLE / START SCREEN -->
+        <div id="viewStart" class="pixel-panel p-5 sm:p-8 text-center animate-pop">
+          <!-- Animated Pixel Rubber Duck Mascot -->
+          <div class="inline-flex flex-col items-center mb-4">
+            <div class="animate-bob p-3 bg-slate-900/90 border-2 border-amber-400/70 rounded-lg shadow-lg">
+              <svg width="56" height="56" viewBox="0 0 16 16" shape-rendering="crispEdges">
+                <!-- Cute pixel rubber duck -->
+                <rect x="7" y="2" width="5" height="4" fill="#facc15"/>
+                <rect x="6" y="3" width="1" height="3" fill="#facc15"/>
+                <rect x="8" y="1" width="2" height="1" fill="#fef08a"/>
+                <!-- Eye -->
+                <rect x="10" y="3" width="1" height="1" fill="#0f172a"/>
+                <!-- Orange Beak -->
+                <rect x="12" y="4" width="3" height="2" fill="#f97316"/>
+                <rect x="12" y="5" width="2" height="1" fill="#ea580c"/>
+                <!-- Body -->
+                <rect x="3" y="6" width="9" height="5" fill="#facc15"/>
+                <rect x="2" y="7" width="1" height="3" fill="#eab308"/>
+                <rect x="4" y="11" width="7" height="1" fill="#ca8a04"/>
+                <!-- Wing -->
+                <rect x="5" y="7" width="4" height="3" fill="#eab308"/>
+                <rect x="6" y="8" width="2" height="1" fill="#fef08a"/>
+                <!-- Data ripple underneath -->
+                <rect x="3" y="13" width="3" height="1" fill="#38bdf8"/>
+                <rect x="8" y="13" width="4" height="1" fill="#38bdf8"/>
+              </svg>
+            </div>
+            <span class="font-silk text-[11px] text-amber-300 mt-2 tracking-widest uppercase">Debug Duck Ready</span>
+          </div>
+
+          <h1 class="font-pixel text-xl sm:text-3xl text-white leading-relaxed mb-2">
+            DESCEND THE STACK
+          </h1>
+          <p class="font-code text-xs sm:text-sm text-slate-300 max-w-lg mx-auto leading-relaxed mb-5">
+            7 Computer Science prompts. Give <span class="text-emerald-400 font-bold">valid</span> answers—the <span class="text-amber-300 font-bold">rarer</span> your answer, the deeper your rubber duck plunges toward <span class="text-rose-400 font-bold">Silicon</span>.
+          </p>
+
+          <!-- 5 Rarity Tiers Legend Strip -->
+          <div class="grid grid-cols-2 sm:grid-cols-5 gap-2 mb-6 text-left">
+            <div class="bg-slate-900/90 border-2 border-slate-600 p-2 rounded">
+              <div class="font-silk text-[10px] text-slate-300 font-bold">HAPPY PATH</div>
+              <div class="font-pixel text-xs text-slate-200 mt-1">+10</div>
+              <div class="text-[10px] text-slate-400 mt-0.5 leading-tight">Obvious pick</div>
+            </div>
+            <div class="bg-emerald-950/80 border-2 border-emerald-500/70 p-2 rounded">
+              <div class="font-silk text-[10px] text-emerald-300 font-bold">BOILERPLATE</div>
+              <div class="font-pixel text-xs text-emerald-400 mt-1">+30</div>
+              <div class="text-[10px] text-emerald-200/70 mt-0.5 leading-tight">Expected</div>
+            </div>
+            <div class="bg-amber-950/80 border-2 border-amber-500/80 p-2 rounded">
+              <div class="font-silk text-[10px] text-amber-300 font-bold">CORNER CASE</div>
+              <div class="font-pixel text-xs text-amber-400 mt-1">+60</div>
+              <div class="text-[10px] text-amber-200/70 mt-0.5 leading-tight">Solid knowledge</div>
+            </div>
+            <div class="bg-purple-950/80 border-2 border-purple-500/80 p-2 rounded">
+              <div class="font-silk text-[10px] text-purple-300 font-bold">HEISENBUG</div>
+              <div class="font-pixel text-xs text-purple-400 mt-1">+85</div>
+              <div class="text-[10px] text-purple-200/70 mt-0.5 leading-tight">Deep cut</div>
+            </div>
+            <div class="col-span-2 sm:col-span-1 bg-rose-950/90 border-2 border-rose-400 p-2 rounded ub-badge-glow">
+              <div class="font-silk text-[10px] text-rose-200 font-bold ub-text-glitch">UNDEF. BEHAV.</div>
+              <div class="font-pixel text-xs text-amber-300 mt-1">+100</div>
+              <div class="text-[10px] text-rose-200/80 mt-0.5 leading-tight">Ultra rare gem</div>
+            </div>
+          </div>
+
+          <button onclick="startGame()" class="pixel-btn bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold text-sm sm:text-base px-8 py-3.5 w-full sm:w-auto">
+            ▶ START DAILY DIVE
+          </button>
+        </div>
+
+        <!-- VIEW 2: ACTIVE ROUND (READ BUFFER + INPUT + TIMER) -->
+        <div id="viewPlay" class="pixel-panel p-5 sm:p-7 hidden animate-pop">
+          <!-- Round Meta Header -->
+          <div class="flex items-center justify-between gap-2 mb-3">
+            <span id="roundTag" class="font-silk text-xs px-2.5 py-1 bg-slate-800 border border-slate-600 text-amber-300 rounded">
+              PROMPT 1 OF 7
+            </span>
+            <span id="phaseTag" class="font-silk text-xs text-sky-300">
+              READ PROMPT...
+            </span>
+          </div>
+
+          <!-- Prompt Question Box -->
+          <div id="promptCard" class="bg-slate-950/90 border-2 border-slate-700 rounded-md p-4 sm:p-5 mb-4">
+            <h2 id="promptText" class="font-silk text-base sm:text-xl text-white leading-snug">
+              Name a sorting algorithm.
+            </h2>
+            <p id="promptHint" class="font-code text-xs text-slate-400 mt-2">
+              Aim for valid algorithms that are uncommon or delightfully obscure.
+            </p>
+          </div>
+
+          <!-- Timer Progress Bar -->
+          <div class="mb-4">
+            <div class="flex justify-between items-center text-xs font-silk mb-1.5">
+              <span id="timerLabel" class="text-slate-400">READING BUFFER</span>
+              <span id="timerDigits" class="text-amber-300 font-bold">3.0s</span>
+            </div>
+            <div class="w-full h-3.5 bg-slate-950 border-2 border-slate-700 rounded-sm overflow-hidden p-0.5">
+              <div id="timerBar" class="h-full bg-sky-400 transition-all duration-100" style="width: 100%"></div>
+            </div>
+          </div>
+
+          <!-- Read Buffer Overlay CTA (Krillion-style 3s pause with instant skip) -->
+          <div id="readBufferBox" class="text-center py-3">
+            <button onclick="endReadBufferEarly()" class="pixel-btn bg-sky-400 text-slate-950 text-xs sm:text-sm px-5 py-2.5 font-bold">
+              ⚡ READY TO TYPE NOW
+            </button>
+          </div>
+
+          <!-- Input Form (Unlocked after read buffer) -->
+          <div id="inputBox" class="hidden">
+            <!-- Typo / Alias Confirmation Banner ("Did you mean...?") -->
+            <div id="suggestionBanner" class="hidden mb-3 bg-amber-950/90 border-2 border-amber-400 rounded p-2.5 flex flex-wrap items-center justify-between gap-2">
+              <div class="text-xs font-code text-amber-200">
+                Did you mean <strong id="suggestionText" class="text-white underline">Bogosort</strong>?
+              </div>
+              <div class="flex items-center gap-2">
+                <button type="button" onclick="acceptSuggestion()" class="pixel-btn bg-amber-400 text-slate-950 text-xs px-3 py-1 font-bold">
+                  ✓ YES, SUBMIT
+                </button>
+                <button type="button" onclick="dismissSuggestion()" class="font-silk text-xs text-slate-300 hover:text-white px-2 py-1">
+                  ✕
+                </button>
+              </div>
+            </div>
+
+            <!-- Inline Validation Feedback (Wonderhop retry on unrecognized) -->
+            <div id="feedbackLine" class="min-h-[22px] mb-2 font-code text-xs text-rose-400"></div>
+
+            <form onsubmit="handleAnswerSubmit(event)" class="flex flex-col sm:flex-row gap-2.5">
+              <input
+                id="answerInput"
+                type="text"
+                autocomplete="off"
+                autocapitalize="off"
+                spellcheck="false"
+                placeholder="Type your CS answer..."
+                class="flex-1 bg-slate-950 border-2 border-slate-500 focus:border-amber-400 focus:outline-none rounded px-3.5 py-3 font-code text-sm sm:text-base text-white placeholder-slate-500"
+              />
+              <button type="submit" class="pixel-btn bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-bold text-sm px-6 py-3 shrink-0">
+                EXECUTE ↵
+              </button>
+            </form>
+
+            <div class="flex items-center justify-between mt-3 pt-2 border-t border-slate-800/80">
+              <span class="font-code text-[11px] text-slate-400">
+                Unrecognized guesses don't end your turn—keep trying!
+              </span>
+              <button type="button" onclick="skipRound()" class="font-silk text-xs text-slate-400 hover:text-rose-300 underline py-1 px-2">
+                SKIP PROMPT →
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- VIEW 3: POST-ROUND REVEAL & ANSWER LANDSCAPE -->
+        <div id="viewReveal" class="pixel-panel p-5 sm:p-7 hidden animate-pop">
+          <!-- Layer Promotion Celebration Banner (Shown only when advancing a stack layer!) -->
+          <div id="layerUpBanner" class="hidden mb-4 bg-gradient-to-r from-amber-500/20 via-sky-500/20 to-amber-500/20 border-2 border-amber-400 rounded-md p-3 text-center">
+            <div class="font-silk text-[11px] text-amber-300 tracking-widest uppercase">▼ STACK LAYER BREACHED ▼</div>
+            <div id="layerUpTitle" class="font-pixel text-sm sm:text-base text-white mt-1">
+              ENTERED LAYER 2: FRAMEWORK
+            </div>
+          </div>
+
+          <!-- Submitted Answer + Rarity Tier Card -->
+          <div class="text-center mb-5">
+            <div class="font-silk text-xs text-slate-400 uppercase mb-1">YOUR EXECUTION</div>
+            <div id="revealUserAnswer" class="font-pixel text-lg sm:text-2xl text-white mb-3 break-words">
+              Bogosort
+            </div>
+
+            <!-- Dynamic Tier Badge -->
+            <div id="revealTierBadge" class="inline-flex flex-col items-center px-5 py-3 rounded-md border-2 bg-rose-950 border-rose-400 ub-badge-glow">
+              <div class="flex items-center gap-2">
+                <span id="revealTierName" class="font-pixel text-xs sm:text-sm text-rose-200 ub-text-glitch">UNDEFINED BEHAVIOR</span>
+                <span id="revealTierPoints" class="font-pixel text-sm sm:text-base text-amber-300">+100</span>
+              </div>
+              <div id="revealTierDesc" class="font-code text-xs text-rose-200/80 mt-1">
+                Almost nobody gave it — Rare and satisfying to recall
+              </div>
+            </div>
+          </div>
+
+          <!-- Answer Landscape (Wonderhop-inspired look across all 5 tiers for this prompt) -->
+          <div class="bg-slate-950/90 border-2 border-slate-800 rounded-md p-3.5 sm:p-4 mb-5">
+            <div class="flex items-center justify-between mb-2.5">
+              <span class="font-silk text-xs text-slate-300 font-bold">📊 PROMPT ANSWER LANDSCAPE</span>
+              <span class="font-code text-[11px] text-slate-500">Sample valid answers by tier</span>
+            </div>
+            <div id="landscapeGrid" class="space-y-2 text-xs">
+              <!-- Populated dynamically -->
+            </div>
+          </div>
+
+          <div class="flex justify-end">
+            <button id="nextRoundBtn" onclick="advanceRound()" class="pixel-btn bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold text-sm px-6 py-3 w-full sm:w-auto">
+              DESCEND TO NEXT ROUND →
+            </button>
+          </div>
+        </div>
+
+        <!-- VIEW 4: FINAL STACK SUMMARY SCREEN -->
+        <div id="viewSummary" class="pixel-panel p-5 sm:p-7 hidden animate-pop">
+          <div class="text-center mb-5">
+            <div class="font-silk text-xs text-amber-300 tracking-widest uppercase mb-1">DAILY DIVE #042 COMPLETE</div>
+            <h2 class="font-pixel text-xl sm:text-2xl text-white mb-2">STACK TRACE COMPLETE</h2>
+            <div class="inline-flex flex-wrap items-center justify-center gap-4 bg-slate-950/90 border-2 border-slate-700 px-5 py-3 rounded-md mt-2">
+              <div>
+                <div class="font-silk text-[10px] text-slate-400">FINAL SCORE</div>
+                <div class="font-pixel text-lg sm:text-xl text-emerald-400"><span id="summaryScore">0</span><span class="text-xs text-slate-500">/700</span></div>
+              </div>
+              <div class="h-8 w-[2px] bg-slate-800"></div>
+              <div>
+                <div class="font-silk text-[10px] text-slate-400">DEEPEST LAYER</div>
+                <div id="summaryLayer" class="font-silk text-sm sm:text-base font-bold text-amber-300">L1: APPLICATION</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Round-by-round breakdown -->
+          <div id="summaryBreakdown" class="space-y-2 mb-5 max-h-64 overflow-y-auto pr-1">
+            <!-- Populated dynamically -->
+          </div>
+
+          <div class="flex flex-col sm:flex-row gap-3">
+            <button onclick="copyShareCard()" class="pixel-btn bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-bold text-xs sm:text-sm px-5 py-3 flex-1">
+              📋 COPY SHARE CARD
+            </button>
+            <button onclick="restartFullGame()" class="pixel-btn bg-slate-700 hover:bg-slate-600 text-white font-bold text-xs sm:text-sm px-5 py-3">
+              ↻ PLAY AGAIN
+            </button>
+          </div>
+        </div>
+
+      </section>
+    </main>
+
+    <!-- BOTTOM COLLAPSIBLE PLAYTEST / CHEAT SHEET DRAWER (For testing answers & previewing all 8 stack layers) -->
+    <footer class="w-full max-w-5xl mx-auto mt-3">
+      <div class="pixel-panel border-amber-500/60 overflow-hidden">
+        <button
+          onclick="toggleDevDrawer()"
+          class="w-full px-4 py-2.5 bg-slate-900/95 hover:bg-slate-800/95 flex items-center justify-between text-left transition-colors"
+        >
+          <div class="flex items-center gap-2">
+            <span class="px-1.5 py-0.5 bg-amber-400 text-slate-950 font-pixel text-[9px] rounded-sm">PLAYTEST</span>
+            <span class="font-silk text-xs sm:text-sm text-amber-200 font-bold">
+              Test Answers & Stack Layer Previewer
+            </span>
+          </div>
+          <span id="devDrawerChevron" class="font-pixel text-xs text-slate-400">▲ OPEN</span>
+        </button>
+
+        <div id="devDrawerBody" class="p-4 bg-slate-950/95 border-t-2 border-slate-800 space-y-4">
+          <!-- 1. Background Layer Override Bar -->
+          <div>
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+              <span class="font-silk text-xs text-sky-300 font-bold">
+                1. BACKGROUND LAYER PREVIEW (Inspect all 8 pixel-art layers anytime)
+              </span>
+              <span id="previewModeStatus" class="font-code text-[11px] text-emerald-400">
+                Mode: Auto (Follows Score)
+              </span>
+            </div>
+            <div id="zoneOverrideButtons" class="flex flex-wrap gap-1.5">
+              <!-- Populated by JS -->
+            </div>
+          </div>
+
+          <!-- 2. Current Round Sample Answers by Tier -->
+          <div class="pt-3 border-t border-slate-800">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+              <span class="font-silk text-xs text-amber-300 font-bold">
+                2. SAMPLE ANSWERS FOR CURRENT PROMPT (Click to auto-fill & test!)
+              </span>
+              <span class="font-code text-[11px] text-slate-400">
+                Or type any of these directly into the box above
+              </span>
+            </div>
+            <div id="devSampleAnswers" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2">
+              <!-- Populated dynamically for current round -->
+            </div>
+          </div>
+        </div>
+      </div>
+    </footer>
+  </div>
+
+  <!-- HOW TO PLAY MODAL -->
+  <div id="rulesModal" class="fixed inset-0 z-50 bg-black/75 hidden items-center justify-center p-4">
+    <div class="pixel-panel max-w-lg w-full p-5 sm:p-6 animate-pop">
+      <div class="flex items-center justify-between border-b-2 border-slate-800 pb-3 mb-4">
+        <h3 class="font-pixel text-sm sm:text-base text-amber-300">HOW TO PLAY EDGE-CASE</h3>
+        <button onclick="toggleRulesModal(false)" class="font-pixel text-xs text-slate-400 hover:text-white px-2 py-1">✕</button>
+      </div>
+      <div class="space-y-3 font-code text-xs sm:text-sm text-slate-300 leading-relaxed">
+        <p>
+          <strong class="text-white">1. Seven CS Prompts:</strong> Each round gives you a Computer Science category with a 3-second reading buffer followed by a 30-second clock.
+        </p>
+        <p>
+          <strong class="text-white">2. Reward Obscurity:</strong> Every valid answer earns points—from <span class="text-slate-200 font-bold">Happy Path (10 pts)</span> up to <span class="text-rose-400 font-bold">Undefined Behavior (100 pts)</span>.
+        </p>
+        <p>
+          <strong class="text-white">3. Descend the Stack:</strong> Your cumulative score drives your rubber duck down a continuous 700-point vertical stack—from <span class="text-sky-300">Application (0+)</span> all the way down to <span class="text-amber-300">Silicon (640+)</span>.
+        </p>
+        <p>
+          <strong class="text-white">4. Forgiving Input:</strong> Typos trigger a <em>"Did you mean?"</em> prompt, and unrecognized guesses let you keep trying until time runs out.
+        </p>
+      </div>
+      <div class="mt-5 text-right">
+        <button onclick="toggleRulesModal(false)" class="pixel-btn bg-amber-400 text-slate-950 text-xs px-5 py-2.5 font-bold">
+          GOT IT
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /* ============================================================================
+       1. GAME DATA: 8 STACK ZONES, 5 RARITY TIERS, AND 7 CS PROMPTS
+       ============================================================================ */
+
+    const STACK_ZONES = [
+      {
+        id: 0,
+        num: 1,
+        name: "Application",
+        minScore: 0,
+        ring: "RING 3",
+        accent: "#38bdf8",
+        boundaryLabel: "0 PTS // APPLICATION LAYER (USER SPACE)",
+        desc: "UI wireframes, buttons & browser windows"
+      },
+      {
+        id: 1,
+        num: 2,
+        name: "Framework",
+        minScore: 60,
+        ring: "USERLAND",
+        accent: "#2dd4bf",
+        boundaryLabel: "▼ 60 PTS // FRAMEWORK LAYER",
+        desc: "Package manifests & drifting imports"
+      },
+      {
+        id: 2,
+        num: 3,
+        name: "Runtime",
+        minScore: 160,
+        ring: "MANAGED VM",
+        accent: "#818cf8",
+        boundaryLabel: "▼ 160 PTS // RUNTIME HEAP & GC",
+        desc: "Call stack frames, heap & GC sweeper"
+      },
+      {
+        id: 3,
+        num: 4,
+        name: "Kernel",
+        minScore: 260,
+        ring: "RING 0",
+        accent: "#4ade80",
+        boundaryLabel: "▼ 260 PTS // SYSCALL / KERNEL SPACE",
+        desc: "Terminal syscalls & PID process tables"
+      },
+      {
+        id: 4,
+        num: 5,
+        name: "Firmware",
+        minScore: 360,
+        ring: "RING -2",
+        accent: "#fbbf24",
+        boundaryLabel: "▼ 360 PTS // RING -2 / FIRMWARE",
+        desc: "Hex dumps & BIOS POST routines"
+      },
+      {
+        id: 5,
+        num: 6,
+        name: "Microarchitecture",
+        minScore: 460,
+        ring: "PIPELINE",
+        accent: "#fb7185",
+        boundaryLabel: "▼ 460 PTS // PIPELINE & REGISTERS",
+        desc: "5-stage pipeline, L1/L2 caches & registers"
+      },
+      {
+        id: 6,
+        num: 7,
+        name: "Logic Gates",
+        minScore: 560,
+        ring: "RTL / HDL",
+        accent: "#c084fc",
+        boundaryLabel: "▼ 560 PTS // GATE LEVEL",
+        desc: "AND / OR / XOR / NOT circuit traces"
+      },
+      {
+        id: 7,
+        num: 8,
+        name: "Silicon",
+        minScore: 640,
+        ring: "NANOSCALE",
+        accent: "#fde047",
+        boundaryLabel: "▼ 640 PTS // SILICON DIE",
+        desc: "Transistors, glowing wafer & die shot"
+      }
+    ];
+
+    const TIERS = {
+      HAPPY_PATH: {
+        key: "HAPPY_PATH",
+        label: "Happy Path",
+        points: 10,
+        meaning: "The answer everyone gives — Most familiar / predictable",
+        emoji: "⬜",
+        badgeClass: "bg-slate-800 border-slate-400 text-slate-100",
+        titleClass: "text-slate-100",
+        pillClass: "bg-slate-800/90 border-slate-500 text-slate-200"
+      },
+      BOILERPLATE: {
+        key: "BOILERPLATE",
+        label: "Boilerplate",
+        points: 30,
+        meaning: "Common and expected — Familiar, but not the first answer",
+        emoji: "🟩",
+        badgeClass: "bg-emerald-950 border-emerald-400 text-emerald-100",
+        titleClass: "text-emerald-300",
+        pillClass: "bg-emerald-950/90 border-emerald-500 text-emerald-200"
+      },
+      CORNER_CASE: {
+        key: "CORNER_CASE",
+        label: "Corner Case",
+        points: 60,
+        meaning: "Uncommon, needs real knowledge — Less familiar within this prompt",
+        emoji: "🟨",
+        badgeClass: "bg-amber-950 border-amber-400 text-amber-100",
+        titleClass: "text-amber-300",
+        pillClass: "bg-amber-950/90 border-amber-500 text-amber-200"
+      },
+      HEISENBUG: {
+        key: "HEISENBUG",
+        label: "Heisenbug",
+        points: 85,
+        meaning: "Rare, few players find it — Specialist or deep cut",
+        emoji: "🟪",
+        badgeClass: "bg-purple-950 border-purple-400 text-purple-100",
+        titleClass: "text-purple-300",
+        pillClass: "bg-purple-950/90 border-purple-500 text-purple-200"
+      },
+      UNDEFINED_BEHAVIOR: {
+        key: "UNDEFINED_BEHAVIOR",
+        label: "Undefined Behavior",
+        points: 100,
+        meaning: "Almost nobody gave it — Rare and satisfying to recall",
+        emoji: "🟥",
+        badgeClass: "bg-rose-950 border-rose-400 text-rose-100 ub-badge-glow",
+        titleClass: "text-rose-200 ub-text-glitch",
+        pillClass: "bg-rose-950/90 border-rose-400 text-rose-200"
+      },
+      MISSED: {
+        key: "MISSED",
+        label: "Segfault (Skipped)",
+        points: 0,
+        meaning: "No valid answer locked in before timeout",
+        emoji: "⬛",
+        badgeClass: "bg-slate-900 border-slate-700 text-slate-400",
+        titleClass: "text-slate-400",
+        pillClass: "bg-slate-900 border-slate-700 text-slate-400"
+      }
+    };
+
+    // 7 Curated CS Prompts with rich aliases so players can type naturally
+    const PROMPTS = [
+      {
+        id: 1,
+        question: "Name a sorting algorithm.",
+        hint: "Classic textbook O(n²) sorts are Happy Path; esoteric or hardware-inspired sorts dive deep.",
+        answers: [
+          { canonical: "Bubble Sort", tier: "HAPPY_PATH", aliases: ["bubble", "bubblesort"] },
+          { canonical: "Merge Sort", tier: "HAPPY_PATH", aliases: ["merge", "mergesort"] },
+          { canonical: "Quick Sort", tier: "HAPPY_PATH", aliases: ["quicksort", "quick", "qsort"] },
+
+          { canonical: "Insertion Sort", tier: "BOILERPLATE", aliases: ["insertion", "insertionsort"] },
+          { canonical: "Heap Sort", tier: "BOILERPLATE", aliases: ["heapsort", "heap"] },
+          { canonical: "Selection Sort", tier: "BOILERPLATE", aliases: ["selection", "selectionsort"] },
+
+          { canonical: "Radix Sort", tier: "CORNER_CASE", aliases: ["radix", "radixsort"] },
+          { canonical: "Counting Sort", tier: "CORNER_CASE", aliases: ["counting", "countingsort", "count sort"] },
+          { canonical: "Timsort", tier: "CORNER_CASE", aliases: ["tim sort"] },
+          { canonical: "Shell Sort", tier: "CORNER_CASE", aliases: ["shell", "shellsort"] },
+          { canonical: "Bucket Sort", tier: "CORNER_CASE", aliases: ["bucket", "bucketsort"] },
+
+          { canonical: "Cycle Sort", tier: "HEISENBUG", aliases: ["cycle", "cyclesort"] },
+          { canonical: "Smoothsort", tier: "HEISENBUG", aliases: ["smooth sort"] },
+          { canonical: "Patience Sorting", tier: "HEISENBUG", aliases: ["patience sort", "patience"] },
+          { canonical: "Introsort", tier: "HEISENBUG", aliases: ["intro sort", "introspective sort"] },
+          { canonical: "Comb Sort", tier: "HEISENBUG", aliases: ["comb", "combsort"] },
+
+          { canonical: "Bogosort", tier: "UNDEFINED_BEHAVIOR", aliases: ["bogo sort", "bogo", "stupid sort", "monkey sort"] },
+          { canonical: "Stooge Sort", tier: "UNDEFINED_BEHAVIOR", aliases: ["stooge", "stoogesort"] },
+          { canonical: "Bead Sort", tier: "UNDEFINED_BEHAVIOR", aliases: ["bead", "gravity sort"] },
+          { canonical: "Sleep Sort", tier: "UNDEFINED_BEHAVIOR", aliases: ["sleep", "sleepsort"] },
+          { canonical: "Spaghetti Sort", tier: "UNDEFINED_BEHAVIOR", aliases: ["spaghetti"] }
+        ]
+      },
+      {
+        id: 2,
+        question: "Name a systems or low-level programming language.",
+        hint: "Languages with manual memory control, bare-metal compilation, or hardware description.",
+        answers: [
+          { canonical: "C", tier: "HAPPY_PATH", aliases: ["c language", "ansi c"] },
+          { canonical: "C++", tier: "HAPPY_PATH", aliases: ["cpp", "c plus plus"] },
+          { canonical: "Rust", tier: "HAPPY_PATH", aliases: ["rustlang"] },
+
+          { canonical: "Assembly", tier: "BOILERPLATE", aliases: ["asm", "x86 assembly", "arm assembly", "assembler"] },
+          { canonical: "Go", tier: "BOILERPLATE", aliases: ["golang"] },
+          { canonical: "Zig", tier: "BOILERPLATE", aliases: ["ziglang"] },
+
+          { canonical: "Ada", tier: "CORNER_CASE", aliases: ["ada95"] },
+          { canonical: "Fortran", tier: "CORNER_CASE", aliases: ["fortran 77", "fortran 90"] },
+          { canonical: "Nim", tier: "CORNER_CASE", aliases: ["nimrod"] },
+          { canonical: "D", tier: "CORNER_CASE", aliases: ["dlang", "d language"] },
+          { canonical: "Pascal", tier: "CORNER_CASE", aliases: ["object pascal", "delphi"] },
+
+          { canonical: "Odin", tier: "HEISENBUG", aliases: ["odinlang"] },
+          { canonical: "Forth", tier: "HEISENBUG", aliases: [] },
+          { canonical: "Hare", tier: "HEISENBUG", aliases: ["harelang"] },
+          { canonical: "Verilog", tier: "HEISENBUG", aliases: ["systemverilog"] },
+          { canonical: "VHDL", tier: "HEISENBUG", aliases: [] },
+
+          { canonical: "HolyC", tier: "UNDEFINED_BEHAVIOR", aliases: ["holy c"] },
+          { canonical: "BCPL", tier: "UNDEFINED_BEHAVIOR", aliases: [] },
+          { canonical: "B", tier: "UNDEFINED_BEHAVIOR", aliases: ["b language"] },
+          { canonical: "Subleq", tier: "UNDEFINED_BEHAVIOR", aliases: ["oisc"] },
+          { canonical: "BLISS", tier: "UNDEFINED_BEHAVIOR", aliases: [] }
+        ]
+      },
+      {
+        id: 3,
+        question: "Name a Unix or Linux command-line utility.",
+        hint: "Everyday shell commands are common; kernel/binary inspection tools score higher.",
+        answers: [
+          { canonical: "ls", tier: "HAPPY_PATH", aliases: ["dir"] },
+          { canonical: "cd", tier: "HAPPY_PATH", aliases: [] },
+          { canonical: "grep", tier: "HAPPY_PATH", aliases: ["egrep", "fgrep"] },
+          { canonical: "cat", tier: "HAPPY_PATH", aliases: [] },
+          { canonical: "rm", tier: "HAPPY_PATH", aliases: [] },
+
+          { canonical: "chmod", tier: "BOILERPLATE", aliases: ["chown"] },
+          { canonical: "ssh", tier: "BOILERPLATE", aliases: [] },
+          { canonical: "curl", tier: "BOILERPLATE", aliases: ["wget"] },
+          { canonical: "top", tier: "BOILERPLATE", aliases: ["htop", "ps"] },
+          { canonical: "awk", tier: "BOILERPLATE", aliases: ["gawk"] },
+          { canonical: "sed", tier: "BOILERPLATE", aliases: [] },
+
+          { canonical: "strace", tier: "CORNER_CASE", aliases: ["ltrace"] },
+          { canonical: "lsof", tier: "CORNER_CASE", aliases: [] },
+          { canonical: "tcpdump", tier: "CORNER_CASE", aliases: [] },
+          { canonical: "xargs", tier: "CORNER_CASE", aliases: [] },
+          { canonical: "rsync", tier: "CORNER_CASE", aliases: [] },
+          { canonical: "tmux", tier: "CORNER_CASE", aliases: ["screen"] },
+
+          { canonical: "perf", tier: "HEISENBUG", aliases: [] },
+          { canonical: "bpftrace", tier: "HEISENBUG", aliases: ["bpftool"] },
+          { canonical: "objdump", tier: "HEISENBUG", aliases: ["readelf"] },
+          { canonical: "dmesg", tier: "HEISENBUG", aliases: [] },
+          { canonical: "nm", tier: "HEISENBUG", aliases: [] },
+
+          { canonical: "yes", tier: "UNDEFINED_BEHAVIOR", aliases: [] },
+          { canonical: "sl", tier: "UNDEFINED_BEHAVIOR", aliases: ["steam locomotive"] },
+          { canonical: "ddrescue", tier: "UNDEFINED_BEHAVIOR", aliases: [] },
+          { canonical: "kexec", tier: "UNDEFINED_BEHAVIOR", aliases: [] },
+          { canonical: "ldconfig", tier: "UNDEFINED_BEHAVIOR", aliases: ["ldd"] }
+        ]
+      },
+      {
+        id: 4,
+        question: "Name a CPU, memory, or hardware vulnerability / side-channel.",
+        hint: "Speculative execution bugs, DRAM bit-flips, and microarchitectural leaks.",
+        answers: [
+          { canonical: "Spectre", tier: "HAPPY_PATH", aliases: ["spectre v1", "spectre v2"] },
+          { canonical: "Meltdown", tier: "HAPPY_PATH", aliases: [] },
+
+          { canonical: "Rowhammer", tier: "BOILERPLATE", aliases: ["row hammer"] },
+          { canonical: "Buffer Overflow", tier: "BOILERPLATE", aliases: ["stack overflow", "heap overflow"] },
+          { canonical: "Heartbleed", tier: "BOILERPLATE", aliases: [] },
+
+          { canonical: "Foreshadow", tier: "CORNER_CASE", aliases: ["l1tf", "l1 terminal fault"] },
+          { canonical: "ZombieLoad", tier: "CORNER_CASE", aliases: ["zombie load", "mds"] },
+          { canonical: "RIDL", tier: "CORNER_CASE", aliases: ["rogue in-flight data load"] },
+          { canonical: "CacheBleed", tier: "CORNER_CASE", aliases: ["cache bleed"] },
+
+          { canonical: "Downfall", tier: "HEISENBUG", aliases: ["gather data sampling"] },
+          { canonical: "Zenbleed", tier: "HEISENBUG", aliases: ["zen bleed"] },
+          { canonical: "Retbleed", tier: "HEISENBUG", aliases: ["ret bleed"] },
+          { canonical: "Inception", tier: "HEISENBUG", aliases: ["srso"] },
+          { canonical: "Pacman", tier: "HEISENBUG", aliases: ["pacman attack"] },
+
+          { canonical: "Hertzbleed", tier: "UNDEFINED_BEHAVIOR", aliases: ["hertz bleed"] },
+          { canonical: "BranchScope", tier: "UNDEFINED_BEHAVIOR", aliases: ["branch scope"] },
+          { canonical: "Plundervolt", tier: "UNDEFINED_BEHAVIOR", aliases: [] },
+          { canonical: "Fallout", tier: "UNDEFINED_BEHAVIOR", aliases: [] },
+          { canonical: "Whisper", tier: "UNDEFINED_BEHAVIOR", aliases: [] }
+        ]
+      },
+      {
+        id: 5,
+        question: "Name a database index or storage-engine data structure.",
+        hint: "Structures used on disk or in memory to speed up database lookups and writes.",
+        answers: [
+          { canonical: "B-Tree", tier: "HAPPY_PATH", aliases: ["btree", "b tree"] },
+          { canonical: "Hash Table", tier: "HAPPY_PATH", aliases: ["hash index", "hashmap", "hash map"] },
+          { canonical: "B+ Tree", tier: "HAPPY_PATH", aliases: ["b plus tree", "b+tree", "bplustree"] },
+
+          { canonical: "LSM Tree", tier: "BOILERPLATE", aliases: ["log structured merge tree", "lsm-tree", "lsm"] },
+          { canonical: "Inverted Index", tier: "BOILERPLATE", aliases: ["reverse index"] },
+          { canonical: "Bitmap Index", tier: "BOILERPLATE", aliases: ["bitmap"] },
+
+          { canonical: "R-Tree", tier: "CORNER_CASE", aliases: ["rtree", "r tree", "r* tree"] },
+          { canonical: "Bloom Filter", tier: "CORNER_CASE", aliases: ["bloomfilter"] },
+          { canonical: "Skip List", tier: "CORNER_CASE", aliases: ["skiplist"] },
+          { canonical: "Trie", tier: "CORNER_CASE", aliases: ["prefix tree", "radix tree"] },
+
+          { canonical: "Quadtree", tier: "HEISENBUG", aliases: ["quad tree", "octree"] },
+          { canonical: "KD-Tree", tier: "HEISENBUG", aliases: ["k-d tree", "kdtree"] },
+          { canonical: "Fractal Tree", tier: "HEISENBUG", aliases: ["fractal tree index"] },
+          { canonical: "Cuckoo Filter", tier: "HEISENBUG", aliases: ["cuckoo hashing"] },
+
+          { canonical: "Bw-Tree", tier: "UNDEFINED_BEHAVIOR", aliases: ["bw tree", "bwtree"] },
+          { canonical: "Learned Index", tier: "UNDEFINED_BEHAVIOR", aliases: ["rmi", "recursive model index"] },
+          { canonical: "Zone Map", tier: "UNDEFINED_BEHAVIOR", aliases: ["zonemap", "block range index", "brin"] },
+          { canonical: "Count-Min Sketch", tier: "UNDEFINED_BEHAVIOR", aliases: ["count min sketch"] },
+          { canonical: "Adaptive Radix Tree", tier: "UNDEFINED_BEHAVIOR", aliases: ["art"] }
+        ]
+      },
+      {
+        id: 6,
+        question: "Name a computer network protocol.",
+        hint: "From application-layer web protocols down to obscure or historical RFCs.",
+        answers: [
+          { canonical: "HTTP", tier: "HAPPY_PATH", aliases: ["http/1.1", "http/2", "http/3"] },
+          { canonical: "TCP", tier: "HAPPY_PATH", aliases: ["tcp/ip"] },
+          { canonical: "UDP", tier: "HAPPY_PATH", aliases: [] },
+          { canonical: "IP", tier: "HAPPY_PATH", aliases: ["ipv4", "ipv6", "internet protocol"] },
+          { canonical: "HTTPS", tier: "HAPPY_PATH", aliases: [] },
+
+          { canonical: "DNS", tier: "BOILERPLATE", aliases: [] },
+          { canonical: "SSH", tier: "BOILERPLATE", aliases: [] },
+          { canonical: "FTP", tier: "BOILERPLATE", aliases: ["sftp"] },
+          { canonical: "DHCP", tier: "BOILERPLATE", aliases: [] },
+          { canonical: "ARP", tier: "BOILERPLATE", aliases: [] },
+          { canonical: "ICMP", tier: "BOILERPLATE", aliases: [] },
+
+          { canonical: "BGP", tier: "CORNER_CASE", aliases: [] },
+          { canonical: "QUIC", tier: "CORNER_CASE", aliases: [] },
+          { canonical: "gRPC", tier: "CORNER_CASE", aliases: [] },
+          { canonical: "WebSocket", tier: "CORNER_CASE", aliases: ["websockets", "ws"] },
+          { canonical: "OSPF", tier: "CORNER_CASE", aliases: [] },
+          { canonical: "TLS", tier: "CORNER_CASE", aliases: ["ssl"] },
+
+          { canonical: "SCTP", tier: "HEISENBUG", aliases: [] },
+          { canonical: "MPLS", tier: "HEISENBUG", aliases: [] },
+          { canonical: "RADIUS", tier: "HEISENBUG", aliases: [] },
+          { canonical: "NTP", tier: "HEISENBUG", aliases: [] },
+          { canonical: "CoAP", tier: "HEISENBUG", aliases: [] },
+          { canonical: "RDMA", tier: "HEISENBUG", aliases: ["roce"] },
+
+          { canonical: "IPoAC", tier: "UNDEFINED_BEHAVIOR", aliases: ["ip over avian carriers", "rfc 1149"] },
+          { canonical: "Gopher", tier: "UNDEFINED_BEHAVIOR", aliases: [] },
+          { canonical: "Finger", tier: "UNDEFINED_BEHAVIOR", aliases: [] },
+          { canonical: "VXLAN", tier: "UNDEFINED_BEHAVIOR", aliases: [] },
+          { canonical: "SPDY", tier: "UNDEFINED_BEHAVIOR", aliases: [] }
+        ]
+      },
+      {
+        id: 7,
+        question: "Name a logic gate, bitwise operator, or x86/ARM assembly instruction.",
+        hint: "Final descent into the silicon! Bit-manipulation intrinsics and CPU instructions shine here.",
+        answers: [
+          { canonical: "AND", tier: "HAPPY_PATH", aliases: ["and gate", "bitwise and"] },
+          { canonical: "OR", tier: "HAPPY_PATH", aliases: ["or gate", "bitwise or"] },
+          { canonical: "XOR", tier: "HAPPY_PATH", aliases: ["xor gate", "exclusive or"] },
+          { canonical: "NOT", tier: "HAPPY_PATH", aliases: ["not gate", "inverter"] },
+          { canonical: "MOV", tier: "HAPPY_PATH", aliases: ["move"] },
+
+          { canonical: "NAND", tier: "BOILERPLATE", aliases: ["nand gate"] },
+          { canonical: "NOR", tier: "BOILERPLATE", aliases: ["nor gate"] },
+          { canonical: "JMP", tier: "BOILERPLATE", aliases: ["jump"] },
+          { canonical: "ADD", tier: "BOILERPLATE", aliases: [] },
+          { canonical: "SUB", tier: "BOILERPLATE", aliases: [] },
+          { canonical: "CMP", tier: "BOILERPLATE", aliases: ["compare"] },
+
+          { canonical: "XNOR", tier: "CORNER_CASE", aliases: ["xnor gate"] },
+          { canonical: "SHL", tier: "CORNER_CASE", aliases: ["lsl", "shift left"] },
+          { canonical: "SHR", tier: "CORNER_CASE", aliases: ["lsr", "shift right"] },
+          { canonical: "LEA", tier: "CORNER_CASE", aliases: ["load effective address"] },
+          { canonical: "PUSH", tier: "CORNER_CASE", aliases: [] },
+          { canonical: "POP", tier: "CORNER_CASE", aliases: [] },
+
+          { canonical: "ROL", tier: "HEISENBUG", aliases: ["rotate left"] },
+          { canonical: "ROR", tier: "HEISENBUG", aliases: ["rotate right"] },
+          { canonical: "POPCNT", tier: "HEISENBUG", aliases: ["popcount"] },
+          { canonical: "BSWAP", tier: "HEISENBUG", aliases: ["byte swap"] },
+          { canonical: "XCHG", tier: "HEISENBUG", aliases: ["cmpxchg", "cas"] },
+
+          { canonical: "PEXT", tier: "UNDEFINED_BEHAVIOR", aliases: ["parallel bits extract"] },
+          { canonical: "PDEP", tier: "UNDEFINED_BEHAVIOR", aliases: ["parallel bits deposit"] },
+          { canonical: "LZCNT", tier: "UNDEFINED_BEHAVIOR", aliases: ["clz", "leading zero count"] },
+          { canonical: "CPUID", tier: "UNDEFINED_BEHAVIOR", aliases: [] },
+          { canonical: "RDTSC", tier: "UNDEFINED_BEHAVIOR", aliases: ["read time-stamp counter"] }
+        ]
+      }
+    ];
+
+    /* ============================================================================
+       2. GAME STATE & CORE ENGINE
+       ============================================================================ */
+
+    const state = {
+      screen: "START", // START | PLAY | REVEAL | SUMMARY
+      roundIndex: 0,
+      score: 0,
+      displayedScore: 0, // Ticks up smoothly during camera descent
+      history: [], // { prompt, userAnswer, canonical, tierKey, points }
+      phase: "READ", // READ | INPUT
+      timerRemaining: 3.0,
+      timerMax: 3.0,
+      timerInterval: null,
+      pendingSuggestion: null,
+      overrideScore: null, // null = follow actual score, or score value to preview any elevation
+      devDrawerOpen: true,
+      isDiving: false,
+      diveTimeout: null
+    };
+
+    function getZoneForScore(score) {
+      let current = STACK_ZONES[0];
+      for (const zone of STACK_ZONES) {
+        if (score >= zone.minScore) {
+          current = zone;
+        }
+      }
+      return current;
+    }
+
+    function getActiveVisualScore() {
+      return state.overrideScore !== null ? state.overrideScore : state.displayedScore;
+    }
+
+    function getActiveVisualZone() {
+      return getZoneForScore(getActiveVisualScore());
+    }
+
+    /* ============================================================================
+       3. FUZZY MATCHING & ANSWER VALIDATION (Exact + Alias + Levenshtein)
+       ============================================================================ */
+
+    function normalizeStr(s) {
+      return s
+        .toLowerCase()
+        .trim()
+        .replace(/[_-]+/g, " ")
+        .replace(/\s+/g, " ");
+    }
+
+    function levenshtein(a, b) {
+      const m = a.length, n = b.length;
+      if (m === 0) return n;
+      if (n === 0) return m;
+      const dp = Array.from({ length: m + 1 }, () => new Array(n + 1).fill(0));
+      for (let i = 0; i <= m; i++) dp[i][0] = i;
+      for (let j = 0; j <= n; j++) dp[0][j] = j;
+      for (let i = 1; i <= m; i++) {
+        for (let j = 1; j <= n; j++) {
+          const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+          dp[i][j] = Math.min(
+            dp[i - 1][j] + 1,
+            dp[i][j - 1] + 1,
+            dp[i - 1][j - 1] + cost
+          );
+        }
+      }
+      return dp[m][n];
+    }
+
+    function evaluateGuess(rawInput, promptObj) {
+      const clean = normalizeStr(rawInput);
+      if (!clean) return { status: "EMPTY" };
+
+      // 1. Exact canonical or alias match
+      for (const item of promptObj.answers) {
+        const candidates = [item.canonical, ...(item.aliases || [])].map(normalizeStr);
+        if (candidates.includes(clean)) {
+          return { status: "EXACT", match: item };
+        }
+      }
+
+      // 2. Close spelling match ("Did you mean...?")
+      let bestCandidate = null;
+      let bestDist = Infinity;
+
+      for (const item of promptObj.answers) {
+        const candidates = [item.canonical, ...(item.aliases || [])];
+        for (const cand of candidates) {
+          const normCand = normalizeStr(cand);
+          // Skip ultra-short 1-2 char tokens for fuzzy matching to avoid false positives
+          if (normCand.length <= 2 || clean.length <= 2) continue;
+          const dist = levenshtein(clean, normCand);
+          const maxAllowed = normCand.length >= 7 ? 2 : 1;
+          if (dist <= maxAllowed && dist < bestDist) {
+            bestDist = dist;
+            bestCandidate = item;
+          }
+        }
+      }
+
+      if (bestCandidate) {
+        return { status: "SUGGEST", match: bestCandidate };
+      }
+
+      return { status: "UNKNOWN" };
+    }
+
+    /* ============================================================================
+       4. UI RENDERING & ROUND FLOW
+       ============================================================================ */
+
+    function updateHUD() {
+      const visualScore = Math.round(getActiveVisualScore());
+      const actualZone = getZoneForScore(state.score);
+      const visualZone = getActiveVisualZone();
+
+      document.getElementById("hudRound").textContent = `${Math.min(state.roundIndex + 1, PROMPTS.length)}/${PROMPTS.length}`;
+      document.getElementById("hudScore").textContent = Math.round(state.displayedScore);
+      document.getElementById("hudLayerName").textContent = `L${visualZone.num}: ${visualZone.name.toUpperCase()}`;
+      document.getElementById("hudLayerName").style.color = visualZone.accent;
+      document.getElementById("hudLayerDot").style.backgroundColor = visualZone.accent;
+
+      // Update depth tag in sidebar & duck status tag
+      document.getElementById("meterDepthTag").textContent = `${visualScore} PTS / ${visualZone.ring}`;
+      document.getElementById("meterDepthTag").style.color = visualZone.accent;
+
+      const duckTag = document.getElementById("duckStatusTag");
+      if (state.isDiving) {
+        duckTag.textContent = `🦆 DUCK.EXE // DIVING ▼ ${visualScore} PTS`;
+        duckTag.style.color = "#fde047";
+      } else {
+        duckTag.textContent = `🦆 DUCK.EXE // ${visualZone.name.toUpperCase()} (${visualScore} PTS)`;
+        duckTag.style.color = visualZone.accent;
+      }
+
+      // CRT scanline subtlety increases as we go deeper
+      const crtOpacity = Math.min(0.32, 0.06 + visualZone.id * 0.035);
+      document.getElementById("crtOverlay").style.opacity = crtOpacity.toFixed(2);
+
+      renderStackLadder(visualZone.id, actualZone.id);
+      renderZoneOverrideButtons();
+    }
+
+    function renderStackLadder(activeVisualId, actualScoreZoneId) {
+      const container = document.getElementById("stackLadder");
+      container.innerHTML = STACK_ZONES.map((z) => {
+        const isCurrent = z.id === activeVisualId;
+        const isUnlocked = state.score >= z.minScore;
+        return `
+          <button
+            type="button"
+            onclick="setZoneOverride(${z.id})"
+            title="Click to scroll duck to ${z.name}"
+            class="w-full text-left px-2.5 py-1.5 rounded border-2 transition-all flex items-center justify-between gap-1.5 ${
+              isCurrent
+                ? "bg-slate-800/95 border-amber-400 shadow-md scale-[1.01]"
+                : isUnlocked
+                ? "bg-slate-900/80 border-slate-700 hover:border-slate-500"
+                : "bg-slate-950/60 border-slate-800/80 opacity-65 hover:opacity-100"
+            }"
+          >
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="w-2 h-2 shrink-0 inline-block" style="background:${z.accent}"></span>
+              <span class="font-silk text-[11px] truncate ${isCurrent ? "text-white font-bold" : "text-slate-300"}">
+                ${z.num}. ${z.name}
+              </span>
+            </div>
+            <span class="font-code text-[10px] shrink-0 ${isCurrent ? "text-amber-300 font-bold" : "text-slate-500"}">
+              ${isCurrent ? "🦆" : `${z.minScore}+`}
+            </span>
+          </button>
+        `;
+      }).join("");
+    }
+
+    function showScreen(screenName) {
+      state.screen = screenName;
+      ["viewStart", "viewPlay", "viewReveal", "viewSummary"].forEach((id) => {
+        document.getElementById(id).classList.add("hidden");
+      });
+      if (screenName === "START") document.getElementById("viewStart").classList.remove("hidden");
+      if (screenName === "PLAY") document.getElementById("viewPlay").classList.remove("hidden");
+      if (screenName === "REVEAL") document.getElementById("viewReveal").classList.remove("hidden");
+      if (screenName === "SUMMARY") document.getElementById("viewSummary").classList.remove("hidden");
+    }
+
+    function startGame() {
+      clearTimeout(state.diveTimeout);
+      state.roundIndex = 0;
+      state.score = 0;
+      state.displayedScore = 0;
+      state.history = [];
+      state.overrideScore = null;
+      state.isDiving = false;
+      document.getElementById("diveOverlayBanner").classList.add("hidden");
+      document.getElementById("centerStageCard").classList.remove("stage-diving");
+
+      animateCameraToScore(0, 600);
+      updateHUD();
+      loadRound(0);
+    }
+
+    function restartFullGame() {
+      clearInterval(state.timerInterval);
+      clearTimeout(state.diveTimeout);
+      startGame();
+    }
+
+    function resetToTitle() {
+      clearInterval(state.timerInterval);
+      clearTimeout(state.diveTimeout);
+      state.isDiving = false;
+      document.getElementById("diveOverlayBanner").classList.add("hidden");
+      document.getElementById("centerStageCard").classList.remove("stage-diving");
+      showScreen("START");
+      renderDevSampleAnswers();
+    }
+
+    function loadRound(idx) {
+      clearInterval(state.timerInterval);
+      state.roundIndex = idx;
+      state.pendingSuggestion = null;
+
+      const promptObj = PROMPTS[idx];
+      document.getElementById("roundTag").textContent = `PROMPT ${idx + 1} OF ${PROMPTS.length}`;
+      document.getElementById("promptText").textContent = promptObj.question;
+      document.getElementById("promptHint").textContent = promptObj.hint;
+      document.getElementById("answerInput").value = "";
+      document.getElementById("feedbackLine").textContent = "";
+      document.getElementById("suggestionBanner").classList.add("hidden");
+
+      updateHUD();
+      renderDevSampleAnswers();
+      showScreen("PLAY");
+
+      // Start 3-second Read Buffer (Krillion UX)
+      startReadBuffer();
+    }
+
+    function startReadBuffer() {
+      state.phase = "READ";
+      state.timerMax = 3.0;
+      state.timerRemaining = 3.0;
+
+      document.getElementById("phaseTag").textContent = "READ PROMPT...";
+      document.getElementById("phaseTag").className = "font-silk text-xs text-sky-300";
+      document.getElementById("timerLabel").textContent = "READING BUFFER";
+      document.getElementById("timerBar").className = "h-full bg-sky-400 transition-all duration-100";
+      document.getElementById("readBufferBox").classList.remove("hidden");
+      document.getElementById("inputBox").classList.add("hidden");
+
+      updateTimerUI();
+
+      state.timerInterval = setInterval(() => {
+        state.timerRemaining = Math.max(0, state.timerRemaining - 0.1);
+        updateTimerUI();
+        if (state.timerRemaining <= 0) {
+          clearInterval(state.timerInterval);
+          startInputPhase();
+        }
+      }, 100);
+    }
+
+    function endReadBufferEarly() {
+      if (state.phase !== "READ") return;
+      clearInterval(state.timerInterval);
+      startInputPhase();
+    }
+
+    function startInputPhase() {
+      state.phase = "INPUT";
+      state.timerMax = 30.0;
+      state.timerRemaining = 30.0;
+
+      document.getElementById("phaseTag").textContent = "EXECUTE ANSWER";
+      document.getElementById("phaseTag").className = "font-silk text-xs text-emerald-400";
+      document.getElementById("timerLabel").textContent = "CLOCK RUNNING";
+      document.getElementById("readBufferBox").classList.add("hidden");
+      document.getElementById("inputBox").classList.remove("hidden");
+
+      updateTimerUI();
+      setTimeout(() => {
+        document.getElementById("answerInput").focus();
+      }, 30);
+
+      state.timerInterval = setInterval(() => {
+        state.timerRemaining = Math.max(0, state.timerRemaining - 0.1);
+        updateTimerUI();
+        if (state.timerRemaining <= 0) {
+          clearInterval(state.timerInterval);
+          lockInRoundResult(null, "MISSED");
+        }
+      }, 100);
+    }
+
+    function updateTimerUI() {
+      const pct = Math.max(0, Math.min(100, (state.timerRemaining / state.timerMax) * 100));
+      const bar = document.getElementById("timerBar");
+      bar.style.width = `${pct}%`;
+      document.getElementById("timerDigits").textContent = `${state.timerRemaining.toFixed(1)}s`;
+
+      if (state.phase === "INPUT") {
+        if (state.timerRemaining <= 6) {
+          bar.className = "h-full bg-rose-500 transition-all duration-100";
+        } else if (state.timerRemaining <= 12) {
+          bar.className = "h-full bg-amber-400 transition-all duration-100";
+        } else {
+          bar.className = "h-full bg-emerald-400 transition-all duration-100";
+        }
+      }
+    }
+
+    function handleAnswerSubmit(e) {
+      if (e) e.preventDefault();
+      if (state.screen !== "PLAY") return;
+
+      // If still in read buffer (e.g., triggered via Dev Drawer), jump straight to input
+      if (state.phase === "READ") {
+        endReadBufferEarly();
+      }
+
+      const inputEl = document.getElementById("answerInput");
+      const raw = inputEl.value;
+      const promptObj = PROMPTS[state.roundIndex];
+      const result = evaluateGuess(raw, promptObj);
+
+      if (result.status === "EMPTY") {
+        document.getElementById("feedbackLine").textContent = "Enter a CS term or click Skip.";
+        return;
+      }
+
+      if (result.status === "EXACT") {
+        clearInterval(state.timerInterval);
+        lockInRoundResult(result.match.canonical, result.match.tier);
+        return;
+      }
+
+      if (result.status === "SUGGEST") {
+        state.pendingSuggestion = result.match;
+        document.getElementById("suggestionText").textContent = result.match.canonical;
+        document.getElementById("suggestionBanner").classList.remove("hidden");
+        document.getElementById("feedbackLine").textContent = "";
+        return;
+      }
+
+      // Wonderhop-inspired retry: don't punish unrecognized input, let them keep guessing!
+      document.getElementById("suggestionBanner").classList.add("hidden");
+      document.getElementById("feedbackLine").textContent = `✗ "${raw.trim()}" not in answer bank — try another!`;
+      inputEl.select();
+    }
+
+    function acceptSuggestion() {
+      if (!state.pendingSuggestion) return;
+      clearInterval(state.timerInterval);
+      const match = state.pendingSuggestion;
+      state.pendingSuggestion = null;
+      lockInRoundResult(match.canonical, match.tier);
+    }
+
+    function dismissSuggestion() {
+      state.pendingSuggestion = null;
+      document.getElementById("suggestionBanner").classList.add("hidden");
+      document.getElementById("answerInput").focus();
+    }
+
+    function skipRound() {
+      clearInterval(state.timerInterval);
+      lockInRoundResult("Skipped", "MISSED");
+    }
+
+    function lockInRoundResult(canonicalAnswer, tierKey) {
+      const promptObj = PROMPTS[state.roundIndex];
+      const tier = TIERS[tierKey];
+      const prevScore = state.score;
+      const prevZone = getZoneForScore(prevScore);
+
+      state.score += tier.points;
+      state.overrideScore = null;
+
+      const newScore = state.score;
+      const newZone = getZoneForScore(newScore);
+      const leveledUp = newZone.id > prevZone.id;
+
+      state.history.push({
+        prompt: promptObj.question,
+        userAnswer: canonicalAnswer || "Timed Out",
+        tierKey: tierKey,
+        points: tier.points
+      });
+
+      // Populate Reveal View ahead of time
+      document.getElementById("revealUserAnswer").textContent = canonicalAnswer || "Timed Out";
+      document.getElementById("revealTierName").textContent = tier.label.toUpperCase();
+      document.getElementById("revealTierPoints").textContent = `+${tier.points}`;
+      document.getElementById("revealTierDesc").textContent = tier.meaning;
+
+      const badge = document.getElementById("revealTierBadge");
+      badge.className = `inline-flex flex-col items-center px-5 py-3 rounded-md border-2 ${tier.badgeClass}`;
+      document.getElementById("revealTierName").className = `font-pixel text-xs sm:text-sm ${tier.titleClass}`;
+
+      const layerBanner = document.getElementById("layerUpBanner");
+      if (leveledUp) {
+        layerBanner.classList.remove("hidden");
+        document.getElementById("layerUpTitle").textContent = `ENTERED LAYER ${newZone.num}: ${newZone.name.toUpperCase()}`;
+      } else {
+        layerBanner.classList.add("hidden");
+      }
+
+      // Render Answer Landscape across all 5 tiers
+      const tierOrder = ["HAPPY_PATH", "BOILERPLATE", "CORNER_CASE", "HEISENBUG", "UNDEFINED_BEHAVIOR"];
+      const landscapeEl = document.getElementById("landscapeGrid");
+      landscapeEl.innerHTML = tierOrder.map((tKey) => {
+        const tMeta = TIERS[tKey];
+        const samples = promptObj.answers
+          .filter((a) => a.tier === tKey)
+          .slice(0, 4)
+          .map((a) => {
+            const isMatched = a.canonical === canonicalAnswer;
+            return `<span class="px-1.5 py-0.5 rounded ${isMatched ? "bg-amber-400 text-slate-950 font-bold" : "bg-slate-900 text-slate-300"}">${a.canonical}</span>`;
+          })
+          .join(" ");
+
+        return `
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 py-1.5 border-b border-slate-800/70 last:border-none">
+            <div class="flex items-center gap-2 shrink-0">
+              <span class="font-silk text-[11px] font-bold ${tMeta.titleClass}">${tMeta.label}</span>
+              <span class="font-code text-[10px] text-slate-500">(${tMeta.points}pt)</span>
+            </div>
+            <div class="flex flex-wrap gap-1 font-code text-[11px]">
+              ${samples}
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      const nextBtn = document.getElementById("nextRoundBtn");
+      if (state.roundIndex >= PROMPTS.length - 1) {
+        nextBtn.textContent = "VIEW FINAL STACK TRACE 🏁";
+      } else {
+        nextBtn.textContent = `DESCEND TO NEXT ROUND (${state.roundIndex + 2}/${PROMPTS.length}) →`;
+      }
+
+      // Scale scroll duration by points earned (+10 is a brief hop, +100 is a dramatic plunge!)
+      const scrollDurationMs = tier.points === 0
+        ? 450
+        : Math.round(1150 + (tier.points / 100) * 1250);
+
+      // Show floating rarity banner & pull card down slightly so player sees the duck plunge!
+      const diveBanner = document.getElementById("diveOverlayBanner");
+      const diveBannerCard = document.getElementById("diveBannerCard");
+      document.getElementById("diveBannerTier").textContent = `${tier.label.toUpperCase()}!`;
+      document.getElementById("diveBannerPts").textContent = `+${tier.points} PTS`;
+      document.getElementById("diveBannerSub").textContent = tier.points > 0
+        ? `▼ DESCENDING TO ${newScore} PTS (${newZone.name.toUpperCase()})...`
+        : `NO DEPTH GAINED — REMAINING AT ${newScore} PTS`;
+      diveBannerCard.className = `pixel-panel px-4 py-3 border-2 shadow-2xl ${tier.badgeClass}`;
+      diveBanner.classList.remove("hidden");
+
+      const stageCard = document.getElementById("centerStageCard");
+      if (tier.points > 0) {
+        stageCard.classList.add("stage-diving");
+      }
+
+      animateCameraToScore(newScore, scrollDurationMs, () => {
+        stageCard.classList.remove("stage-diving");
+        diveBanner.classList.add("hidden");
+        showScreen("REVEAL");
+      });
+    }
+
+    function advanceRound() {
+      if (state.roundIndex >= PROMPTS.length - 1) {
+        showFinalSummary();
+      } else {
+        loadRound(state.roundIndex + 1);
+      }
+    }
+
+    function showFinalSummary() {
+      const deepestZone = getZoneForScore(state.score);
+      document.getElementById("summaryScore").textContent = state.score;
+      document.getElementById("summaryLayer").textContent = `L${deepestZone.num}: ${deepestZone.name.toUpperCase()}`;
+      document.getElementById("summaryLayer").style.color = deepestZone.accent;
+
+      const breakdownEl = document.getElementById("summaryBreakdown");
+      breakdownEl.innerHTML = state.history.map((item, idx) => {
+        const tier = TIERS[item.tierKey];
+        return `
+          <div class="bg-slate-950/90 border border-slate-800 rounded p-2.5 flex items-center justify-between gap-3">
+            <div class="min-w-0">
+              <div class="font-code text-[11px] text-slate-400 truncate">R${idx + 1}: ${item.prompt}</div>
+              <div class="font-silk text-xs sm:text-sm text-white font-bold truncate mt-0.5">${item.userAnswer}</div>
+            </div>
+            <div class="text-right shrink-0">
+              <div class="font-silk text-[11px] font-bold ${tier.titleClass}">${tier.label}</div>
+              <div class="font-pixel text-xs text-amber-300 mt-0.5">+${item.points}</div>
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      showScreen("SUMMARY");
+    }
+
+    function copyShareCard() {
+      const deepestZone = getZoneForScore(state.score);
+      const grid = state.history.map((h) => TIERS[h.tierKey].emoji).join("");
+      const shareText = [
+        `EdgeCase #042 — ${state.score}/700 pts`,
+        `Depth: Layer ${deepestZone.num} (${deepestZone.name})`,
+        `${grid}`,
+        `edgecase.dev`
+      ].join("\n");
+
+      // iFrame-safe clipboard copy
+      const tempArea = document.createElement("textarea");
+      tempArea.value = shareText;
+      tempArea.style.position = "fixed";
+      tempArea.style.left = "-9999px";
+      document.body.appendChild(tempArea);
+      tempArea.select();
+      try {
+        document.execCommand("copy");
+        showToast("📋", "Share card copied to clipboard!");
+      } catch (err) {
+        showToast("⚠️", "Could not copy automatically.");
+      }
+      document.body.removeChild(tempArea);
+    }
+
+    function showToast(icon, text) {
+      const banner = document.getElementById("toastBanner");
+      document.getElementById("toastIcon").textContent = icon;
+      document.getElementById("toastText").textContent = text;
+      banner.classList.remove("hidden");
+      clearTimeout(banner._hideTimeout);
+      banner._hideTimeout = setTimeout(() => {
+        banner.classList.add("hidden");
+      }, 2400);
+    }
+
+    function toggleRulesModal(show) {
+      const modal = document.getElementById("rulesModal");
+      if (show) {
+        modal.classList.remove("hidden");
+        modal.classList.add("flex");
+      } else {
+        modal.classList.add("hidden");
+        modal.classList.remove("flex");
+      }
+    }
+
+    /* ============================================================================
+       5. DEVELOPER / PLAYTEST DRAWER (Interactive Answer & Layer Testing)
+       ============================================================================ */
+
+    function toggleDevDrawer() {
+      state.devDrawerOpen = !state.devDrawerOpen;
+      const body = document.getElementById("devDrawerBody");
+      const chevron = document.getElementById("devDrawerChevron");
+      if (state.devDrawerOpen) {
+        body.classList.remove("hidden");
+        chevron.textContent = "▲ OPEN";
+      } else {
+        body.classList.add("hidden");
+        chevron.textContent = "▼ CLOSED";
+      }
+    }
+
+    function setZoneOverride(zoneId) {
+      clearTimeout(state.diveTimeout);
+      if (zoneId === null) {
+        state.overrideScore = null;
+        animateCameraToScore(state.score, 1200);
+      } else {
+        // Place camera slightly inside the selected zone so its boundary banner & art are framed cleanly
+        const previewTarget = Math.min(700, STACK_ZONES[zoneId].minScore + 20);
+        state.overrideScore = previewTarget;
+        animateCameraToScore(previewTarget, 1300);
+      }
+      updateHUD();
+    }
+
+    function renderZoneOverrideButtons() {
+      const container = document.getElementById("zoneOverrideButtons");
+      const statusEl = document.getElementById("previewModeStatus");
+
+      if (state.overrideScore === null) {
+        statusEl.textContent = `Mode: Auto (Follows Score: ${state.score} pts)`;
+        statusEl.className = "font-code text-[11px] text-emerald-400";
+      } else {
+        const z = getZoneForScore(state.overrideScore);
+        statusEl.textContent = `Mode: Manual Preview (Layer ${z.num}: ${z.name})`;
+        statusEl.className = "font-code text-[11px] text-amber-300";
+      }
+
+      const autoBtn = `
+        <button
+          type="button"
+          onclick="setZoneOverride(null)"
+          class="px-2.5 py-1 rounded font-silk text-[11px] border transition-colors ${
+            state.overrideScore === null
+              ? "bg-emerald-400 text-slate-950 border-emerald-200 font-bold"
+              : "bg-slate-900 text-slate-300 border-slate-700 hover:border-slate-500"
+          }"
+        >
+          AUTO (SCORE)
+        </button>
+      `;
+
+      const currentPreviewZoneId = state.overrideScore !== null ? getZoneForScore(state.overrideScore).id : -1;
+      const zoneBtns = STACK_ZONES.map((z) => {
+        const active = z.id === currentPreviewZoneId;
+        return `
+          <button
+            type="button"
+            onclick="setZoneOverride(${z.id})"
+            class="px-2.5 py-1 rounded font-silk text-[11px] border transition-colors ${
+              active
+                ? "bg-amber-400 text-slate-950 border-amber-200 font-bold"
+                : "bg-slate-900 text-slate-300 border-slate-700 hover:border-slate-500"
+            }"
+          >
+            L${z.num} ${z.name} (${z.minScore}+)
+          </button>
+        `;
+      }).join("");
+
+      container.innerHTML = autoBtn + zoneBtns;
+    }
+
+    function renderDevSampleAnswers() {
+      const container = document.getElementById("devSampleAnswers");
+      const promptObj = PROMPTS[state.roundIndex];
+      const tierOrder = ["HAPPY_PATH", "BOILERPLATE", "CORNER_CASE", "HEISENBUG", "UNDEFINED_BEHAVIOR"];
+
+      container.innerHTML = tierOrder.map((tKey) => {
+        const tMeta = TIERS[tKey];
+        const items = promptObj.answers.filter((a) => a.tier === tKey).slice(0, 3);
+        const chips = items.map((item) => `
+          <button
+            type="button"
+            onclick="testFillAnswer('${item.canonical.replace(/'/g, "\\'")}')"
+            class="text-left px-2 py-1 rounded bg-slate-900 hover:bg-slate-800 border border-slate-700 hover:border-amber-400 font-code text-[11px] text-slate-200 transition-colors flex items-center justify-between gap-1"
+          >
+            <span class="truncate">${item.canonical}</span>
+            <span class="text-[9px] text-slate-500 shrink-0">↵</span>
+          </button>
+        `).join("");
+
+        return `
+          <div class="bg-slate-900/60 border border-slate-800 rounded p-2 flex flex-col gap-1.5">
+            <div class="flex items-center justify-between">
+              <span class="font-silk text-[10px] font-bold ${tMeta.titleClass}">${tMeta.label}</span>
+              <span class="font-pixel text-[9px] text-amber-300">+${tMeta.points}</span>
+            </div>
+            <div class="flex flex-col gap-1">
+              ${chips}
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function testFillAnswer(answerText) {
+      // If user clicks a sample answer from the Title screen, start the game first
+      if (state.screen === "START") {
+        startGame();
+      }
+      // If user is on the Reveal screen, advance to next round first
+      if (state.screen === "REVEAL") {
+        advanceRound();
+      }
+      if (state.screen === "SUMMARY") {
+        restartFullGame();
+      }
+
+      if (state.phase === "READ") {
+        endReadBufferEarly();
+      }
+      const inputEl = document.getElementById("answerInput");
+      inputEl.value = answerText;
+      handleAnswerSubmit(null);
+    }
+
+    /* ============================================================================
+       6. CONTINUOUS VERTICAL WORLD & PIXEL RUBBER DUCK ENGINE
+       ============================================================================ */
+
+    const canvas = document.getElementById("stackCanvas");
+    const ctx = canvas.getContext("2d");
+
+    // Render at low internal pixel resolution for crisp authentic pixel art
+    const PIXEL_SCALE = 3;
+    let cw = 320;
+    let ch = 180;
+
+    // Continuous World Mapping: 0..700 score maps onto a ~1,400px internal pixel canvas (~4,200 screen px)
+    const MAX_WORLD_SCORE = 700;
+    const WORLD_HEIGHT = 1400; // 2.0 internal pixels per point (4,200 screen pixels at 3x scale)
+    const PX_PER_POINT = WORLD_HEIGHT / MAX_WORLD_SCORE;
+
+    function scoreToWorldY(score) {
+      return Math.max(0, Math.min(MAX_WORLD_SCORE, score)) * PX_PER_POINT;
+    }
+
+    // Camera animation state (ease-in-out cubic tween over duration)
+    const camAnim = {
+      active: false,
+      startScore: 0,
+      endScore: 0,
+      startTime: 0,
+      duration: 1200,
+      onComplete: null
+    };
+
+    let cameraScore = 0; // Smoothly animated score position (0..700)
+    let lastCrossedZoneId = 0;
+    let animTick = 0;
+    let burstParticles = [];
+    let duckBubbles = [];
+
+    function animateCameraToScore(targetScore, durationMs = 1300, onComplete = null) {
+      camAnim.active = true;
+      camAnim.startScore = cameraScore;
+      camAnim.endScore = Math.max(0, Math.min(MAX_WORLD_SCORE, targetScore));
+      camAnim.startTime = performance.now();
+      camAnim.duration = Math.max(250, durationMs);
+      camAnim.onComplete = onComplete;
+
+      state.isDiving = Math.abs(camAnim.endScore - camAnim.startScore) > 1;
+      lastCrossedZoneId = getZoneForScore(cameraScore).id;
+      updateHUD();
+    }
+
+    function easeInOutCubic(t) {
+      return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+    }
+
+    function resizeCanvas() {
+      cw = Math.max(240, Math.floor(window.innerWidth / PIXEL_SCALE));
+      ch = Math.max(160, Math.floor(window.innerHeight / PIXEL_SCALE));
+      canvas.width = cw;
+      canvas.height = ch;
+      ctx.imageSmoothingEnabled = false;
+    }
+
+    window.addEventListener("resize", resizeCanvas);
+
+    function spawnDescentBurst(hexColor, screenY) {
+      for (let i = 0; i < 28; i++) {
+        burstParticles.push({
+          x: cw * 0.5 + (Math.random() - 0.5) * 110,
+          y: screenY + (Math.random() - 0.5) * 20,
+          vx: (Math.random() - 0.5) * 2.6,
+          vy: (Math.random() - 0.7) * 2.5,
+          life: 38 + Math.random() * 24,
+          color: i % 3 === 0 ? "#ffffff" : i % 3 === 1 ? "#facc15" : hexColor
+        });
+      }
+    }
+
+    function lerpColor(hexA, hexB, t) {
+      const a = parseInt(hexA.slice(1), 16);
+      const b = parseInt(hexB.slice(1), 16);
+      const rA = (a >> 16) & 255, gA = (a >> 8) & 255, bA = a & 255;
+      const rB = (b >> 16) & 255, gB = (b >> 8) & 255, bB = b & 255;
+      const r = Math.round(rA + (rB - rA) * t);
+      const g = Math.round(gA + (gB - gA) * t);
+      const bl = Math.round(bA + (bB - bA) * t);
+      return `rgb(${r},${g},${bl})`;
+    }
+
+    const ZONE_PALETTES = [
+      { top: "#38bdf8", bot: "#7dd3fc" }, // 0: Application (Daylight sky blue)
+      { top: "#1e3a8a", bot: "#0f766e" }, // 1: Framework (Deepening indigo-teal)
+      { top: "#312e81", bot: "#3b0764" }, // 2: Runtime (Purple-indigo memory space)
+      { top: "#052e16", bot: "#064e3b" }, // 3: Kernel (Dark emerald terminal)
+      { top: "#291506", bot: "#451a03" }, // 4: Firmware (Amber/bronze BIOS)
+      { top: "#3b0712", bot: "#500724" }, // 5: Microarchitecture (Deep crimson/copper)
+      { top: "#0c192c", bot: "#164e63" }, // 6: Logic Gates (Dark cyan/navy PCB)
+      { top: "#05070d", bot: "#1e1b08" }  // 7: Silicon (Pitch-black & glowing gold/cyan die)
+    ];
+
+    function drawPixelText(text, x, y, color, size = 5) {
+      ctx.fillStyle = color;
+      ctx.font = `bold ${size}px monospace`;
+      ctx.fillText(text, Math.floor(x), Math.floor(y));
+    }
+
+    // --- WORLD ZONE RENDERERS (Drawn in continuous world coordinates!) ---
+
+    // 1. APPLICATION (0 - 60 pts: worldY 0..120)
+    function drawWorldApplication(t) {
+      // Drifting pixel clouds
+      ctx.fillStyle = "#ffffff";
+      for (let i = 0; i < 4; i++) {
+        const cx = ((i * 95 + t * 0.14) % (cw + 50)) - 25;
+        const cy = 14 + (i % 2) * 18;
+        ctx.fillRect(cx, cy, 22, 5);
+        ctx.fillRect(cx + 4, cy - 3, 14, 3);
+      }
+
+      // Pixel Browser Window Left
+      const w1x = Math.floor(cw * 0.07);
+      const w1y = 34 + Math.sin(t * 0.03) * 2;
+      ctx.fillStyle = "#1e293b";
+      ctx.fillRect(w1x + 2, w1y + 2, 72, 48);
+      ctx.fillStyle = "#f8fafc";
+      ctx.fillRect(w1x, w1y, 72, 48);
+      ctx.fillStyle = "#0284c7";
+      ctx.fillRect(w1x, w1y, 72, 8);
+      ctx.fillStyle = "#f43f5e"; ctx.fillRect(w1x + 3, w1y + 2, 3, 3);
+      ctx.fillStyle = "#fbbf24"; ctx.fillRect(w1x + 8, w1y + 2, 3, 3);
+      ctx.fillStyle = "#22c55e"; ctx.fillRect(w1x + 13, w1y + 2, 3, 3);
+      ctx.fillStyle = "#cbd5e1";
+      ctx.fillRect(w1x + 6, w1y + 13, 36, 4);
+      ctx.fillRect(w1x + 6, w1y + 20, 56, 3);
+      ctx.fillStyle = "#3b82f6";
+      ctx.fillRect(w1x + 6, w1y + 30, 26, 8);
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(w1x + 10, w1y + 33, 16, 2);
+
+      // Animated pixel cursor clicking button
+      const curX = w1x + 20 + Math.sin(t * 0.06) * 4;
+      const curY = w1y + 34 + Math.cos(t * 0.06) * 2;
+      ctx.fillStyle = "#0f172a";
+      ctx.fillRect(curX, curY, 2, 6);
+      ctx.fillRect(curX + 2, curY + 2, 2, 4);
+
+      // UI Wireframe Card Right
+      const w2x = Math.floor(cw * 0.75);
+      const w2y = 44 + Math.cos(t * 0.025) * 2;
+      ctx.fillStyle = "#1e293b";
+      ctx.fillRect(w2x + 2, w2y + 2, 60, 40);
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(w2x, w2y, 60, 40);
+      ctx.fillStyle = "#38bdf8";
+      ctx.fillRect(w2x + 5, w2y + 6, 18, 18);
+      ctx.fillStyle = "#94a3b8";
+      ctx.fillRect(w2x + 27, w2y + 7, 26, 4);
+      ctx.fillRect(w2x + 27, w2y + 14, 20, 4);
+      ctx.fillStyle = "#10b981";
+      ctx.fillRect(w2x + 27, w2y + 22, 22, 6);
+    }
+
+    // 2. FRAMEWORK (60 - 160 pts: worldY 120..320)
+    function drawWorldFramework(t) {
+      const baseY = 120;
+      // Dependency tree nodes & edges
+      ctx.strokeStyle = "rgba(45, 212, 191, 0.35)";
+      ctx.lineWidth = 1;
+      for (let i = 0; i < 6; i++) {
+        const x1 = Math.floor(cw * (0.1 + (i % 3) * 0.36));
+        const y1 = baseY + 26 + i * 26;
+        const x2 = x1 + 38;
+        const y2 = y1 + 16;
+        ctx.beginPath();
+        ctx.moveTo(x1, y1);
+        ctx.lineTo(x2, y2);
+        ctx.stroke();
+        ctx.fillStyle = "#2dd4bf";
+        ctx.fillRect(x1 - 2, y1 - 2, 5, 5);
+        ctx.fillRect(x2 - 2, y2 - 2, 5, 5);
+      }
+
+      const imports = [
+        "import { render } from 'framework';",
+        "package.json // deps: 1,402",
+        "use std::sync::Arc;",
+        "#include <memory>",
+        "from runtime import EventLoop"
+      ];
+      imports.forEach((txt, idx) => {
+        const sx = ((idx * 85 + t * (0.16 + idx * 0.02)) % (cw + 110)) - 90;
+        const sy = baseY + 24 + idx * 34;
+        ctx.fillStyle = "rgba(15, 23, 42, 0.72)";
+        ctx.fillRect(sx - 2, sy - 6, txt.length * 3.1 + 6, 9);
+        drawPixelText(txt, sx, sy, "#5eead4", 5);
+      });
+    }
+
+    // 3. RUNTIME (160 - 260 pts: worldY 320..520)
+    function drawWorldRuntime(t) {
+      const baseY = 320;
+      // Left Call Stack Tower
+      const stackX = Math.floor(cw * 0.06);
+      const frames = ["main()", "dispatch()", "parseAST()", "gcAlloc()"];
+      frames.forEach((fn, i) => {
+        const fy = baseY + 135 - i * 20;
+        ctx.fillStyle = i === 3 ? "#6366f1" : "#312e81";
+        ctx.fillRect(stackX, fy, 54, 15);
+        ctx.strokeStyle = "#818cf8";
+        ctx.strokeRect(stackX, fy, 54, 15);
+        drawPixelText(fn, stackX + 3, fy + 9, "#e0e7ff", 5);
+      });
+
+      // Right Heap Memory & Animated Garbage Collector Pac-Bot
+      const heapY = baseY + 125;
+      const gcX = Math.floor(((t * 0.55) % (cw * 0.45)) + cw * 0.48);
+      for (let b = 0; b < 7; b++) {
+        const bx = Math.floor(cw * 0.48 + b * 20);
+        const isGarbage = b % 2 === 1;
+        const swept = isGarbage && gcX > bx;
+        if (!swept) {
+          ctx.fillStyle = isGarbage ? "#f43f5e" : "#4f46e5";
+          ctx.fillRect(bx, heapY, 13, 13);
+          ctx.fillStyle = "#c7d2fe";
+          ctx.fillRect(bx + 2, heapY + 2, 4, 4);
+        }
+      }
+
+      const mouthOpen = Math.floor(t * 0.25) % 2 === 0;
+      ctx.fillStyle = "#fbbf24";
+      ctx.fillRect(gcX, heapY - 2, 15, 15);
+      ctx.fillStyle = "#0f172a";
+      ctx.fillRect(gcX + 9, heapY + 1, 2, 2);
+      if (mouthOpen) {
+        ctx.fillStyle = "#312e81";
+        ctx.fillRect(gcX + 9, heapY + 6, 6, 4);
+      }
+      drawPixelText("GC", gcX + 2, heapY - 5, "#fde047", 5);
+    }
+
+    // 4. KERNEL (260 - 360 pts: worldY 520..720)
+    function drawWorldKernel(t) {
+      const baseY = 520;
+      const syscalls = [
+        "sys_read(fd=0, buf, 4096)",
+        "sys_fork() -> pid 1337",
+        "sys_mmap(0x7f00, PROT_EXEC)",
+        "sys_futex(FUTEX_WAKE, 1)",
+        "ksoftirqd/0: scheduling..."
+      ];
+      syscalls.forEach((sc, i) => {
+        const sy = baseY + 26 + i * 32;
+        drawPixelText(`> ${sc}`, 14, sy, "#4ade80", 5);
+      });
+
+      // PID Process Table on Right
+      const px = Math.floor(cw * 0.68);
+      const py = baseY + 34;
+      ctx.fillStyle = "rgba(2, 44, 34, 0.88)";
+      ctx.fillRect(px, py, 84, 58);
+      ctx.strokeStyle = "#22c55e";
+      ctx.strokeRect(px, py, 84, 58);
+      drawPixelText("PID   STATE CMD", px + 4, py + 10, "#86efac", 5);
+      drawPixelText("1     S     systemd", px + 4, py + 21, "#4ade80", 5);
+      drawPixelText("42    R     kworker", px + 4, py + 32, "#fde047", 5);
+      drawPixelText("99    S     netd", px + 4, py + 43, "#4ade80", 5);
+      drawPixelText("RING 0 KERNEL", px + 4, py + 54, "#34d399", 5);
+    }
+
+    // 5. FIRMWARE (360 - 460 pts: worldY 720..920)
+    function drawWorldFirmware(t) {
+      const baseY = 720;
+      ctx.fillStyle = "rgba(245, 158, 11, 0.2)";
+      ctx.fillRect(12, baseY + 18, cw - 24, 11);
+      drawPixelText("BIOS ROM v2.40 // POST OK // 0x7C00 BOOT", 16, baseY + 26, "#fbbf24", 5);
+
+      const hexRows = [
+        "0x7C00: FA 31 C0 8E D8 8E C0",
+        "0x7C10: BC 00 7C FB B4 0E B0",
+        "0x7C20: 45 CD 10 EB FE 55 AA",
+        "0xFFFF: EA 5B E0 00 F0 30 36"
+      ];
+      hexRows.forEach((row, i) => {
+        drawPixelText(row, 16, baseY + 46 + i * 28, "#f59e0b", 5);
+      });
+
+      // Pixel EEPROM Chip on Right
+      const cx = Math.floor(cw * 0.74);
+      const cy = baseY + 66;
+      ctx.fillStyle = "#1c1917";
+      ctx.fillRect(cx, cy, 46, 36);
+      ctx.strokeStyle = "#fbbf24";
+      ctx.strokeRect(cx, cy, 46, 36);
+      ctx.fillStyle = "#fde047";
+      for (let p = 0; p < 5; p++) {
+        ctx.fillRect(cx - 4, cy + 4 + p * 6, 4, 2);
+        ctx.fillRect(cx + 46, cy + 4 + p * 6, 4, 2);
+      }
+      drawPixelText("EEPROM", cx + 8, cy + 20, "#fcd34d", 5);
+    }
+
+    // 6. MICROARCHITECTURE (460 - 560 pts: worldY 920..1120)
+    function drawWorldMicroarch(t) {
+      const baseY = 920;
+      const stages = ["IF", "ID", "EX", "MEM", "WB"];
+      const stageW = 28;
+      const gap = 8;
+      const totalW = stages.length * stageW + (stages.length - 1) * gap;
+      const startX = Math.floor((cw - totalW) / 2);
+      const pipeY = baseY + 34;
+      const activeStage = Math.floor(t * 0.09) % stages.length;
+
+      stages.forEach((st, idx) => {
+        const sx = startX + idx * (stageW + gap);
+        const lit = idx === activeStage;
+        ctx.fillStyle = lit ? "#fb7185" : "rgba(76, 5, 25, 0.88)";
+        ctx.fillRect(sx, pipeY, stageW, 20);
+        ctx.strokeStyle = lit ? "#ffffff" : "#f43f5e";
+        ctx.strokeRect(sx, pipeY, stageW, 20);
+        drawPixelText(st, sx + 7, pipeY + 12, lit ? "#0f172a" : "#fecdd3", 6);
+        if (idx < stages.length - 1) {
+          ctx.fillStyle = "#fda4af";
+          ctx.fillRect(sx + stageW + 1, pipeY + 9, 6, 2);
+        }
+      });
+
+      // L1 / L2 Cache Blocks & Register File
+      const cacheY = baseY + 125;
+      ctx.fillStyle = "rgba(136, 19, 55, 0.8)";
+      ctx.fillRect(startX, cacheY, 78, 22);
+      ctx.strokeStyle = "#fb7185";
+      ctx.strokeRect(startX, cacheY, 78, 22);
+      drawPixelText("L1 CACHE 64KB", startX + 5, cacheY + 13, "#ffe4e6", 5);
+
+      ctx.fillRect(startX + 90, cacheY, 84, 22);
+      ctx.strokeRect(startX + 90, cacheY, 84, 22);
+      drawPixelText("RAX / RIP REGS", startX + 96, cacheY + 13, "#ffe4e6", 5);
+    }
+
+    // 7. LOGIC GATES (560 - 640 pts: worldY 1120..1280)
+    function drawWorldLogicGates(t) {
+      const baseY = 1120;
+      const pulsePos = (t * 1.4) % 52;
+
+      // Left AND Gate + Traces
+      const gx = Math.floor(cw * 0.08);
+      const gy = baseY + 34;
+      ctx.strokeStyle = "#0891b2";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(gx - 20, gy + 6); ctx.lineTo(gx, gy + 6);
+      ctx.moveTo(gx - 20, gy + 18); ctx.lineTo(gx, gy + 18);
+      ctx.moveTo(gx + 24, gy + 12); ctx.lineTo(gx + 76, gy + 12);
+      ctx.stroke();
+
+      ctx.fillStyle = "#164e63";
+      ctx.fillRect(gx, gy, 24, 24);
+      ctx.strokeStyle = "#22d3ee";
+      ctx.strokeRect(gx, gy, 24, 24);
+      drawPixelText("AND", gx + 4, gy + 14, "#cffafe", 5);
+
+      // Signal pulse
+      ctx.fillStyle = "#fde047";
+      ctx.fillRect(gx + 24 + pulsePos, gy + 10, 4, 4);
+
+      // Right XOR Gate
+      const rx = Math.floor(cw * 0.72);
+      const ry = baseY + 86;
+      ctx.beginPath();
+      ctx.moveTo(rx - 24, ry + 8); ctx.lineTo(rx, ry + 8);
+      ctx.moveTo(rx - 24, ry + 16); ctx.lineTo(rx, ry + 16);
+      ctx.moveTo(rx + 26, ry + 12); ctx.lineTo(rx + 60, ry + 12);
+      ctx.stroke();
+
+      ctx.fillStyle = "#164e63";
+      ctx.fillRect(rx, ry, 26, 24);
+      ctx.strokeStyle = "#67e8f9";
+      ctx.strokeRect(rx, ry, 26, 24);
+      drawPixelText("XOR", rx + 4, ry + 14, "#ecfeff", 5);
+    }
+
+    // 8. SILICON (640 - 700+ pts: worldY 1280..1520)
+    function drawWorldSilicon(t) {
+      const baseY = 1280;
+      const tile = 26;
+      for (let x = 10; x < cw - 10; x += tile) {
+        for (let y = baseY + 14; y < baseY + 230; y += tile) {
+          const pulse = Math.sin(t * 0.06 + (x + y) * 0.05);
+          ctx.strokeStyle = pulse > 0.35 ? "rgba(253, 224, 71, 0.5)" : "rgba(34, 211, 238, 0.25)";
+          ctx.strokeRect(x, y, tile - 4, tile - 4);
+          // CMOS Transistor gate
+          ctx.fillStyle = pulse > 0.5 ? "#38bdf8" : "#d97706";
+          ctx.fillRect(x + 5, y + 10, tile - 14, 2);
+          ctx.fillStyle = "#fde047";
+          ctx.fillRect(x + 10, y + 5, 2, tile - 14);
+        }
+      }
+
+      // Glowing electrons along die traces
+      for (let s = 0; s < 12; s++) {
+        const sx = ((s * 43 + t * 2.0) % cw);
+        const sy = baseY + 22 + ((s * 19) % 180);
+        ctx.fillStyle = "#fde047";
+        ctx.fillRect(sx, sy, 3, 3);
+        ctx.fillStyle = "#22d3ee";
+        ctx.fillRect(sx - 3, sy + 1, 2, 1);
+      }
+    }
+
+    // Architectural Boundary Dividers across the continuous stack
+    function drawWorldBoundaries() {
+      STACK_ZONES.forEach((z) => {
+        if (z.minScore === 0) return;
+        const by = Math.floor(scoreToWorldY(z.minScore));
+
+        // Dashed pixel strata line
+        ctx.fillStyle = z.accent;
+        for (let x = 0; x < cw; x += 8) {
+          ctx.fillRect(x, by, 4, 1);
+        }
+
+        // Crisp boundary pill label on right side
+        const label = z.boundaryLabel;
+        const boxW = label.length * 3.2 + 10;
+        const boxX = cw - boxW - 8;
+        ctx.fillStyle = "rgba(9, 13, 26, 0.9)";
+        ctx.fillRect(boxX, by - 6, boxW, 11);
+        ctx.strokeStyle = z.accent;
+        ctx.strokeRect(boxX, by - 6, boxW, 11);
+        drawPixelText(label, boxX + 4, by + 1, z.accent, 5);
+      });
+    }
+
+    // Left-side scrolling vertical depth ruler/scale ticks
+    function drawDepthRuler(camTopY) {
+      const startPt = Math.max(0, Math.floor((camTopY / PX_PER_POINT) / 20) * 20);
+      const endPt = Math.min(720, Math.ceil(((camTopY + ch) / PX_PER_POINT) / 20) * 20);
+
+      for (let pt = startPt; pt <= endPt; pt += 20) {
+        const screenY = Math.floor(scoreToWorldY(pt) - camTopY);
+        const isMajor = pt % 100 === 0;
+        ctx.fillStyle = isMajor ? "rgba(253, 224, 71, 0.75)" : "rgba(148, 163, 184, 0.4)";
+        ctx.fillRect(2, screenY, isMajor ? 7 : 4, 1);
+        if (isMajor && pt <= 700) {
+          drawPixelText(`${pt}`, 11, screenY + 2, "rgba(253, 224, 71, 0.8)", 5);
+        }
+      }
+    }
+
+    // --- ANIMATED PIXEL-ART RUBBER DUCK MASCOT ---
+    function drawPixelRubberDuck(screenX, screenY, zoneId, isDiving, t) {
+      ctx.save();
+
+      // Idle gentle bob vs. diving plunge tilt
+      const bobY = isDiving ? 0 : Math.round(Math.sin(t * 0.08) * 2);
+      const x = Math.floor(screenX - 10);
+      const y = Math.floor(screenY - 9 + bobY);
+
+      if (isDiving) {
+        // Vertical pixel speed lines flanking the diving duck
+        ctx.fillStyle = "rgba(255, 255, 255, 0.7)";
+        const streakOffset = (t * 4) % 14;
+        ctx.fillRect(x - 6, y - 12 + streakOffset, 1, 8);
+        ctx.fillRect(x + 25, y - 8 + ((streakOffset + 6) % 14), 1, 8);
+        ctx.fillStyle = "rgba(56, 189, 248, 0.8)";
+        ctx.fillRect(x - 3, y - 16 + ((streakOffset + 3) % 14), 1, 6);
+        ctx.fillRect(x + 22, y - 14 + streakOffset, 1, 6);
+
+        // Tilt duck downward into a dive pose
+        ctx.translate(screenX, screenY);
+        ctx.rotate(0.32);
+        ctx.translate(-screenX, -screenY);
+      }
+
+      // Layer 6-8: Glowing Silicon / Hardware Aura behind duck
+      if (zoneId >= 5) {
+        const pulse = Math.sin(t * 0.15) * 0.25 + 0.55;
+        ctx.fillStyle = zoneId === 7
+          ? `rgba(253, 224, 71, ${pulse * 0.35})`
+          : `rgba(34, 211, 238, ${pulse * 0.3})`;
+        ctx.fillRect(x - 2, y - 2, 24, 20);
+      }
+
+      // Duck Head (Crisp 20x16 pixel art sprite)
+      ctx.fillStyle = "#facc15"; // Bright rubber-duck yellow
+      ctx.fillRect(x + 9, y + 1, 6, 5);
+      ctx.fillRect(x + 8, y + 2, 1, 4);
+      ctx.fillStyle = "#fef08a"; // Top head highlight
+      ctx.fillRect(x + 10, y + 0, 3, 1);
+
+      // Eye (or Kernel/Firmware Matrix Visor at Layer 4-5!)
+      if (zoneId === 3 || zoneId === 4) {
+        // Cool green/amber terminal visor
+        ctx.fillStyle = zoneId === 3 ? "#4ade80" : "#fbbf24";
+        ctx.fillRect(x + 11, y + 2, 5, 2);
+        ctx.fillStyle = "#052e16";
+        ctx.fillRect(x + 12, y + 2, 1, 1);
+      } else {
+        ctx.fillStyle = "#0f172a";
+        ctx.fillRect(x + 13, y + 2, 1, 1);
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(x + 13, y + 2, 0.5, 0.5);
+      }
+
+      // Orange Beak
+      ctx.fillStyle = "#f97316";
+      ctx.fillRect(x + 15, y + 3, 4, 2);
+      ctx.fillStyle = "#ea580c";
+      ctx.fillRect(x + 15, y + 5, 3, 1);
+
+      // Duck Body
+      ctx.fillStyle = "#facc15";
+      ctx.fillRect(x + 3, y + 6, 12, 6);
+      ctx.fillRect(x + 1, y + 5, 2, 4); // Tail tip
+      ctx.fillRect(x + 2, y + 7, 1, 4);
+      ctx.fillStyle = "#ca8a04"; // Underbelly shading
+      ctx.fillRect(x + 4, y + 12, 10, 1);
+
+      // Wing (flaps subtly when diving!)
+      const wingLift = isDiving ? (Math.floor(t * 0.4) % 2 === 0 ? -1 : 1) : 0;
+      ctx.fillStyle = "#eab308";
+      ctx.fillRect(x + 6, y + 7 + wingLift, 5, 3);
+      ctx.fillStyle = "#fef08a";
+      ctx.fillRect(x + 7, y + 8 + wingLift, 3, 1);
+
+      // Layer 6-8: Tiny glowing Microchip Badge on duck chest
+      if (zoneId >= 5) {
+        ctx.fillStyle = "#0f172a";
+        ctx.fillRect(x + 11, y + 8, 3, 3);
+        ctx.fillStyle = zoneId === 7 ? "#fde047" : "#38bdf8";
+        ctx.fillRect(x + 12, y + 9, 1, 1);
+      }
+
+      // Data-bit bubbles ("0" and "1") rising behind the duck
+      if (t % (isDiving ? 5 : 22) === 0) {
+        duckBubbles.push({
+          x: screenX + (Math.random() - 0.5) * 14,
+          y: screenY + (isDiving ? -8 : 6),
+          vy: isDiving ? -1.4 : -0.45,
+          bit: Math.random() > 0.5 ? "1" : "0",
+          life: isDiving ? 32 : 45
+        });
+      }
+
+      ctx.restore();
+    }
+
+    function renderCanvasLoop(now) {
+      animTick++;
+
+      // 1. Update camera tween animation if active
+      if (camAnim.active) {
+        const elapsed = (now || performance.now()) - camAnim.startTime;
+        const rawT = Math.min(1, elapsed / camAnim.duration);
+        const eased = easeInOutCubic(rawT);
+        cameraScore = camAnim.startScore + (camAnim.endScore - camAnim.startScore) * eased;
+
+        if (state.overrideScore === null) {
+          state.displayedScore = cameraScore;
+        }
+
+        // Check if we crossed into a deeper stack zone during the scroll!
+        const currentZone = getZoneForScore(cameraScore);
+        if (currentZone.id > lastCrossedZoneId) {
+          lastCrossedZoneId = currentZone.id;
+          const duckScreenY = Math.floor(ch * 0.21);
+          spawnDescentBurst(currentZone.accent, duckScreenY);
+        }
+
+        updateHUD();
+
+        if (rawT >= 1) {
+          camAnim.active = false;
+          cameraScore = camAnim.endScore;
+          if (state.overrideScore === null) {
+            state.displayedScore = state.score;
+          }
+          state.isDiving = false;
+          updateHUD();
+          if (typeof camAnim.onComplete === "function") {
+            const cb = camAnim.onComplete;
+            camAnim.onComplete = null;
+            cb();
+          }
+        }
+      }
+
+      // 2. Compute smooth palette interpolation based on continuous cameraScore
+      const currentZone = getZoneForScore(cameraScore);
+      const nextZoneIdx = Math.min(7, currentZone.id + 1);
+      const zoneSpan = Math.max(1, STACK_ZONES[nextZoneIdx].minScore - currentZone.minScore);
+      const zoneBlend = currentZone.id === 7
+        ? 0
+        : Math.max(0, Math.min(1, (cameraScore - currentZone.minScore) / zoneSpan));
+
+      const topCol = lerpColor(ZONE_PALETTES[currentZone.id].top, ZONE_PALETTES[nextZoneIdx].top, zoneBlend * 0.65);
+      const botCol = lerpColor(ZONE_PALETTES[currentZone.id].bot, ZONE_PALETTES[nextZoneIdx].bot, zoneBlend * 0.65);
+
+      const grad = ctx.createLinearGradient(0, 0, 0, ch);
+      grad.addColorStop(0, topCol);
+      grad.addColorStop(1, botCol);
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, cw, ch);
+
+      // 3. Position camera so the duck sits cleanly in the dedicated skyline band (~21% from top)
+      const duckAnchorScreenY = Math.floor(ch * 0.21);
+      const duckWorldY = scoreToWorldY(cameraScore);
+      const camTopWorldY = duckWorldY - duckAnchorScreenY;
+
+      // Render continuous scrolling world layers
+      ctx.save();
+      ctx.translate(0, -Math.floor(camTopWorldY));
+
+      drawWorldApplication(animTick);
+      drawWorldFramework(animTick);
+      drawWorldRuntime(animTick);
+      drawWorldKernel(animTick);
+      drawWorldFirmware(animTick);
+      drawWorldMicroarch(animTick);
+      drawWorldLogicGates(animTick);
+      drawWorldSilicon(animTick);
+      drawWorldBoundaries();
+
+      ctx.restore();
+
+      // 4. Render left scrolling depth ruler
+      drawDepthRuler(camTopWorldY);
+
+      // 5. Render binary data-bit bubbles & celebration particles
+      for (let i = duckBubbles.length - 1; i >= 0; i--) {
+        const b = duckBubbles[i];
+        b.y += b.vy;
+        b.life -= 1;
+        if (b.life <= 0) {
+          duckBubbles.splice(i, 1);
+        } else {
+          ctx.globalAlpha = Math.min(1, b.life / 18);
+          drawPixelText(b.bit, b.x, b.y, "#e0f2fe", 5);
+          ctx.globalAlpha = 1;
+        }
+      }
+
+      for (let i = burstParticles.length - 1; i >= 0; i--) {
+        const p = burstParticles[i];
+        p.x += p.vx;
+        p.y += p.vy;
+        p.vy += 0.05;
+        p.life -= 1;
+        if (p.life <= 0) {
+          burstParticles.splice(i, 1);
+        } else {
+          ctx.fillStyle = p.color;
+          ctx.fillRect(Math.floor(p.x), Math.floor(p.y), 2, 2);
+        }
+      }
+
+      // 6. Render the Pixel-Art Rubber Duck Mascot!
+      drawPixelRubberDuck(Math.floor(cw * 0.5), duckAnchorScreenY, currentZone.id, state.isDiving, animTick);
+
+      requestAnimationFrame(renderCanvasLoop);
+    }
+
+    /* ============================================================================
+       7. INITIALIZE ON WINDOW LOAD
+       ============================================================================ */
+
+    window.onload = function () {
+      resizeCanvas();
+      updateHUD();
+      renderDevSampleAnswers();
+      requestAnimationFrame(renderCanvasLoop);
+    };
+  </script>
+</body>
+</html>

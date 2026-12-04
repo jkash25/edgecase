@@ -56,7 +56,7 @@ export async function POST(request: Request) {
         canonical: null,
         tier: null,
         points: 0,
-        note: "That answer is not in this preview's answer set yet. Try another while time remains.",
+        note: "We do not recognize that answer yet. Try another while time remains.",
       });
     }
     return NextResponse.json({

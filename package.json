@@ -7,7 +7,11 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "content:import": "node scripts/import-demo-content.cjs"
+    "content:import": "node scripts/import-demo-content.cjs",
+    "content:fetch-sources": "node scripts/fetch-content-sources.cjs",
+    "content:generate": "node scripts/generate-content.cjs",
+    "content:validate": "node scripts/validate-content-batch.cjs",
+    "content:import-approved": "node scripts/import-content-batch.cjs"
   },
   "dependencies": {
     "next": "16.4.6",
