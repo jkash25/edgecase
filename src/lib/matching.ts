@@ -74,5 +74,5 @@ export function matchAnswer<T extends { canonical: string; aliases: readonly str
 }
 
 export function matchDemoAnswer(prompt: DemoPrompt, input: string): DemoAnswer | undefined {
-  return matchAnswer(prompt.answers, input);
+  return matchAnswer<DemoAnswer>(prompt.answers, input);
 }

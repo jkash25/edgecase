@@ -16,7 +16,7 @@ Open [http://localhost:3000](http://localhost:3000).
 The app uses Supabase when both server-only variables below are set. Without them, it stays in local preview mode and uses the curated demo data.
 
 1. Create a Supabase project and copy `.env.example` to `.env.local`.
-2. Set `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` in `.env.local`. Never use a `NEXT_PUBLIC_` prefix for the service key.
+2. Set `SUPABASE_URL` and `SUPABASE_SECRET_KEY` in `.env.local`. Never use a `NEXT_PUBLIC_` prefix for the secret key.
 3. Run `supabase/migrations/0001_init.sql`, `supabase/migrations/0002_editorial_answer_tiers.sql`, and `supabase/migrations/0003_admin_content_workflow.sql` in the Supabase SQL editor.
 4. Run `npm run content:import` to import the reviewed demo prompts, answers, and aliases.
 5. Start the app with `npm run dev`.

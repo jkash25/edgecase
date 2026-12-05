@@ -48,14 +48,13 @@ export function hasAdminConfig() {
 
 export async function adminSupabase<T>(path: string, init: RequestInit = {}): Promise<T> {
   const url = process.env.SUPABASE_URL;
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const key = process.env.SUPABASE_SECRET_KEY;
   if (!url || !key) throw new Error("Supabase server credentials are not configured.");
   const response = await fetch(`${url.replace(/\/$/, "")}/rest/v1/${path}`, {
     ...init,
     cache: "no-store",
     headers: {
       apikey: key,
-      Authorization: `Bearer ${key}`,
       "Content-Type": "application/json",
       ...init.headers,
     },

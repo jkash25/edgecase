@@ -1,6 +1,7 @@
 "use client";
 
 import { ChangeEvent, FormEvent, useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 
 type Candidate = {
   id: string; text: string; category: string; scopeNotes: string; exclusions: string[];
@@ -39,7 +40,7 @@ export default function AdminPage() {
   const [schedule, setSchedule] = useState<ScheduleRow[]>([]);
   const [selectedBatchId, setSelectedBatchId] = useState("");
   const [selectedCandidateId, setSelectedCandidateId] = useState("");
-  const [candidateDraft, setCandidateDraft] = useState("");
+  const [candidateDraft, setCandidateDraft] = useState<string | null>(null);
   const [briefDraft, setBriefDraft] = useState(JSON.stringify(starterBrief, null, 2));
   const [gameDate, setGameDate] = useState("");
   const [position, setPosition] = useState(1);
@@ -61,8 +62,19 @@ export default function AdminPage() {
   }, []);
 
   useEffect(() => {
-    if (authenticated) refresh().catch((cause) => setError(cause.message));
-  }, [authenticated, refresh]);
+    if (!authenticated) return;
+    let active = true;
+    api("/api/admin/batches").then((result) => {
+      if (!active) return;
+      setBatches(result.batches ?? []);
+      setSchedule(result.schedule ?? []);
+      setSelectedCandidateId("");
+      setCandidateDraft(null);
+    }).catch((cause) => {
+      if (active) setError(cause.message);
+    });
+    return () => { active = false; };
+  }, [authenticated]);
 
   const selectedBatch = batches.find((batch) => batch.id === selectedBatchId) ?? batches[0];
   const candidates = selectedBatch?.content.candidates ?? [];
@@ -71,18 +83,7 @@ export default function AdminPage() {
     .filter((candidate) => candidate.status !== "scheduled")
     .map((candidate) => ({ batchId: batch.id, batchName: batch.brief_id, candidate }))), [batches]);
 
-  useEffect(() => {
-    if (!selectedBatch && batches.length) setSelectedBatchId(batches[0].id);
-  }, [batches, selectedBatch]);
-
-  useEffect(() => {
-    if (selectedCandidate) {
-      setSelectedCandidateId(selectedCandidate.id);
-      setCandidateDraft(JSON.stringify(selectedCandidate, null, 2));
-    } else {
-      setCandidateDraft("");
-    }
-  }, [selectedBatchId, selectedCandidate?.id]);
+  const candidateDraftValue = candidateDraft ?? (selectedCandidate ? JSON.stringify(selectedCandidate, null, 2) : "");
 
   async function run(action: () => Promise<void>) {
     setBusy(true); setError(""); setNotice("");
@@ -94,7 +95,7 @@ export default function AdminPage() {
     event.preventDefault();
     await run(async () => {
       await api("/api/admin/session", { method: "POST", body: JSON.stringify({ password }) });
-      setPassword(""); setAuthenticated(true); setNotice("Signed in.");
+      setPassword(""); setSelectedBatchId(""); setSelectedCandidateId(""); setCandidateDraft(null); setAuthenticated(true); setNotice("Signed in.");
     });
   }
 
@@ -105,7 +106,7 @@ export default function AdminPage() {
     await run(async () => {
       const content = JSON.parse(await file.text());
       const result = await api("/api/admin/batches", { method: "POST", body: JSON.stringify(content) });
-      await refresh(); setSelectedBatchId(result.id); setNotice("Batch added to the review queue.");
+      await refresh(); setSelectedBatchId(result.id); setSelectedCandidateId(""); setCandidateDraft(null); setNotice("Batch added to the review queue.");
     });
   }
 
@@ -114,7 +115,7 @@ export default function AdminPage() {
     await run(async () => {
       const brief = JSON.parse(briefDraft);
       const result = await api("/api/admin/generate", { method: "POST", body: JSON.stringify(brief) });
-      await refresh(); setSelectedBatchId(result.id); setNotice(`Generated ${result.candidateCount} prompt candidates. Review all answers and citations before scheduling.`);
+      await refresh(); setSelectedBatchId(result.id); setSelectedCandidateId(""); setCandidateDraft(null); setNotice(`Generated ${result.candidateCount} prompt candidates. Review all answers and citations before scheduling.`);
     });
   }
 
@@ -126,7 +127,7 @@ export default function AdminPage() {
 
   async function saveCandidate() {
     if (!selectedBatch) throw new Error("Choose a review batch first.");
-    const candidate = JSON.parse(candidateDraft) as Candidate;
+    const candidate = JSON.parse(candidateDraftValue) as Candidate;
     const content = { ...selectedBatch.content, candidates: selectedBatch.content.candidates.map((item) => item.id === candidate.id ? candidate : item) };
     await api("/api/admin/batches", { method: "PUT", body: JSON.stringify({ id: selectedBatch.id, content }) });
     await refresh(); setNotice("Candidate edits saved.");
@@ -136,15 +137,15 @@ export default function AdminPage() {
     if (!selectedBatch || !selectedCandidate) throw new Error("Choose a prompt candidate first.");
     await saveCandidate();
     await api("/api/admin/schedule", { method: "POST", body: JSON.stringify({ batchId: selectedBatch.id, candidateId: selectedCandidate.id, gameDate, position }) });
-    await refresh(); setSelectedCandidateId(""); setNotice(`${selectedCandidate.id} approved for ${gameDate}, slot ${position}.`);
+    await refresh(); setSelectedCandidateId(""); setCandidateDraft(null); setNotice(`${selectedCandidate.id} approved for ${gameDate}, slot ${position}.`);
   }
 
   if (!configured) return <main className="admin-shell"><section className="admin-panel"><p className="admin-eyebrow">EDITORIAL ACCESS</p><h1>Admin login isn’t configured</h1><p>Add ADMIN_PASSWORD and ADMIN_SESSION_SECRET to the production environment before opening the editorial dashboard.</p></section></main>;
 
-  if (!authenticated) return <main className="admin-shell"><section className="admin-login admin-panel"><a className="admin-brand" href="/">EDGECASE <span>/ ADMIN</span></a><p className="admin-eyebrow">PRIVATE EDITORIAL WORKSPACE</p><h1>Review the next descent.</h1><p>Generate source-backed prompt batches, check every answer, then schedule the approved questions into upcoming daily sets.</p><form onSubmit={login}><label htmlFor="admin-password">Admin password</label><input id="admin-password" type="password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} required /><button className="admin-primary" disabled={busy}>{busy ? "SIGNING IN…" : "SIGN IN"}</button></form>{error && <p className="admin-error">{error}</p>}</section></main>;
+  if (!authenticated) return <main className="admin-shell"><section className="admin-login admin-panel"><Link className="admin-brand" href="/">EDGECASE <span>/ ADMIN</span></Link><p className="admin-eyebrow">PRIVATE EDITORIAL WORKSPACE</p><h1>Review the next descent.</h1><p>Generate source-backed prompt batches, check every answer, then schedule the approved questions into upcoming daily sets.</p><form onSubmit={login}><label htmlFor="admin-password">Admin password</label><input id="admin-password" type="password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} required /><button className="admin-primary" disabled={busy}>{busy ? "SIGNING IN…" : "SIGN IN"}</button></form>{error && <p className="admin-error">{error}</p>}</section></main>;
 
   return <main className="admin-shell">
-    <header className="admin-header"><div><a className="admin-brand" href="/">EDGECASE <span>/ ADMIN</span></a><p className="admin-eyebrow">EDITORIAL CONTROL ROOM</p><h1>Build the next few days.</h1></div><button className="admin-quiet" onClick={() => run(async () => { await api("/api/admin/session", { method: "DELETE" }); setAuthenticated(false); })}>SIGN OUT</button></header>
+    <header className="admin-header"><div><Link className="admin-brand" href="/">EDGECASE <span>/ ADMIN</span></Link><p className="admin-eyebrow">EDITORIAL CONTROL ROOM</p><h1>Build the next few days.</h1></div><button className="admin-quiet" onClick={() => run(async () => { await api("/api/admin/session", { method: "DELETE" }); setAuthenticated(false); setSelectedBatchId(""); setSelectedCandidateId(""); setCandidateDraft(null); })}>SIGN OUT</button></header>
     {error && <div className="admin-alert admin-error">{error}</div>}{notice && <div className="admin-alert admin-notice">{notice}</div>}
 
     <section className="admin-panel admin-generate"><div className="admin-section-head"><div><p className="admin-eyebrow">01 / GENERATE</p><h2>Draft source-backed candidates</h2></div><span className="admin-muted">LLM output stays in review</span></div>
@@ -154,15 +155,15 @@ export default function AdminPage() {
 
     <section className="admin-workspace"><div className="admin-panel admin-queue"><div className="admin-section-head"><div><p className="admin-eyebrow">02 / REVIEW</p><h2>Candidate queue <b>{openCandidates.length}</b></h2></div><button className="admin-quiet" onClick={() => run(refresh)}>REFRESH</button></div>
       {!batches.length && <p className="admin-empty">No batches yet. Generate a batch or upload one to begin.</p>}
-      {batches.map((batch) => <div className="admin-batch" key={batch.id}><button className={`admin-batch-title ${selectedBatchId === batch.id ? "is-selected" : ""}`} onClick={() => { setSelectedBatchId(batch.id); setSelectedCandidateId(""); }}><strong>{batch.brief_id}</strong><span>{batch.status} · {new Date(batch.created_at).toLocaleDateString()}</span></button>
-        {selectedBatchId === batch.id && batch.content.candidates.map((candidate) => <button className={`admin-candidate-link ${selectedCandidateId === candidate.id ? "is-selected" : ""}`} key={candidate.id} onClick={() => { setSelectedCandidateId(candidate.id); setCandidateDraft(JSON.stringify(candidate, null, 2)); }}><span>{candidate.status === "scheduled" ? "✓" : "◇"}</span><span>{candidate.text}</span></button>)}
+      {batches.map((batch) => <div className="admin-batch" key={batch.id}><button className={`admin-batch-title ${selectedBatch?.id === batch.id ? "is-selected" : ""}`} onClick={() => { setSelectedBatchId(batch.id); const nextCandidate = batch.content.candidates.find((candidate) => candidate.status !== "scheduled"); setSelectedCandidateId(nextCandidate?.id ?? ""); setCandidateDraft(nextCandidate ? JSON.stringify(nextCandidate, null, 2) : null); }}><strong>{batch.brief_id}</strong><span>{batch.status} · {new Date(batch.created_at).toLocaleDateString()}</span></button>
+        {selectedBatch?.id === batch.id && batch.content.candidates.map((candidate) => <button className={`admin-candidate-link ${selectedCandidate?.id === candidate.id ? "is-selected" : ""}`} key={candidate.id} onClick={() => { setSelectedCandidateId(candidate.id); setCandidateDraft(JSON.stringify(candidate, null, 2)); }}><span>{candidate.status === "scheduled" ? "✓" : "◇"}</span><span>{candidate.text}</span></button>)}
       </div>)}
     </div>
 
     <div className="admin-panel admin-review"><div className="admin-section-head"><div><p className="admin-eyebrow">03 / EDIT & SCHEDULE</p><h2>{selectedCandidate?.text ?? "Choose a prompt"}</h2></div></div>
       {selectedCandidate && selectedBatch && selectedCandidate.status !== "scheduled" ? <>
         <p className="admin-review-note">Review the wording, answer bank, aliases, source citations, and tier estimates in this candidate JSON. The daily game only receives it when you schedule it.</p>
-        <textarea aria-label="Edit prompt candidate JSON" className="admin-code admin-candidate-editor" value={candidateDraft} onChange={(event) => { setCandidateDraft(event.target.value); try { updateCurrentBatch(JSON.parse(event.target.value)); } catch { /* wait for valid JSON before updating the queue snapshot */ } }} />
+        <textarea aria-label="Edit prompt candidate JSON" className="admin-code admin-candidate-editor" value={candidateDraftValue} onChange={(event) => { setCandidateDraft(event.target.value); try { updateCurrentBatch(JSON.parse(event.target.value)); } catch { /* wait for valid JSON before updating the queue snapshot */ } }} />
         <button className="admin-secondary" disabled={busy} onClick={() => run(saveCandidate)}>SAVE REVIEW EDITS</button>
         <div className="admin-schedule-form"><p className="admin-eyebrow">APPROVE & SCHEDULE</p><div className="admin-schedule-fields"><label>Date<input type="date" value={gameDate} onChange={(event) => setGameDate(event.target.value)} min={new Date().toISOString().slice(0, 10)} /></label><label>Daily slot<select value={position} onChange={(event) => setPosition(Number(event.target.value))}>{[1,2,3,4,5,6,7].map((slot) => <option key={slot} value={slot}>{slot}</option>)}</select></label></div><button className="admin-primary" disabled={busy || !gameDate} onClick={() => run(scheduleCandidate)}>{busy ? "SCHEDULING…" : "APPROVE & ADD TO DAILY SET"}</button><p className="admin-muted">Each date needs seven unique prompts. Slots already in use are protected.</p></div>
       </> : <p className="admin-empty">Select an unscheduled candidate to inspect and approve it.</p>}

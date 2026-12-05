@@ -37,17 +37,16 @@ function normalize(value) {
 async function main() {
   loadLocalEnv();
   const supabaseUrl = process.env.SUPABASE_URL;
-  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!supabaseUrl || !serviceRoleKey) {
-    throw new Error("Set SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY in .env.local first.");
+  const secretKey = process.env.SUPABASE_SECRET_KEY;
+  if (!supabaseUrl || !secretKey) {
+    throw new Error("Set SUPABASE_URL and SUPABASE_SECRET_KEY in .env.local first.");
   }
 
   async function rest(pathname, options = {}) {
     const response = await fetch(`${supabaseUrl.replace(/\/$/, "")}/rest/v1/${pathname}`, {
       ...options,
       headers: {
-        apikey: serviceRoleKey,
-        Authorization: `Bearer ${serviceRoleKey}`,
+        apikey: secretKey,
         "Content-Type": "application/json",
         ...options.headers,
       },
@@ -55,7 +54,8 @@ async function main() {
     if (!response.ok) {
       throw new Error(`Supabase returned ${response.status}: ${await response.text()}`);
     }
-    return response.status === 204 ? null : response.json();
+    const responseText = await response.text();
+    return responseText ? JSON.parse(responseText) : null;
   }
 
   const seedWeightByTier = {

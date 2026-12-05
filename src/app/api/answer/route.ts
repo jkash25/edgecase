@@ -30,8 +30,9 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "A prompt and answer are required." }, { status: 400 });
   }
 
-  const promptId = body.promptId.trim();
-  const input = body.input.trim();
+  const answerBody = body as { promptId: string; input: string; anonId?: unknown };
+  const promptId = answerBody.promptId.trim();
+  const input = answerBody.input.trim();
   if (!promptId || promptId.length > 100 || !input || input.length > 120) {
     return NextResponse.json({ error: "Answers must be between 1 and 120 characters." }, { status: 400 });
   }
@@ -68,7 +69,7 @@ export async function POST(request: Request) {
     });
   }
 
-  if (typeof body.anonId !== "string" || !uuidPattern.test(body.anonId)) {
+  if (typeof answerBody.anonId !== "string" || !uuidPattern.test(answerBody.anonId)) {
     return NextResponse.json({ error: "A valid anonymous player ID is required." }, { status: 400 });
   }
 
@@ -92,7 +93,7 @@ export async function POST(request: Request) {
     const outcome = await saveSubmission({
       date,
       promptId,
-      anonId: body.anonId,
+      anonId: answerBody.anonId,
       rawInput: input,
       answerId: match?.id ?? null,
     });

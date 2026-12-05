@@ -19,7 +19,7 @@ const outputSchema = {
             note: { type: "string" }, sources: { type: "array", items: {
               type: "object", additionalProperties: false, required: ["sourceId", "recordRef", "evidenceNote"],
               properties: { sourceId: { type: "string" }, recordRef: { type: "string" }, evidenceNote: { type: "string" },
-            } },
+            } } },
             familiarityScore: { type: "integer", minimum: 0, maximum: 100 }, familiarityRationale: { type: "string" },
             suggestedTier: { type: "string", enum: tiers }, editorialNotes: { type: "string" },
           },

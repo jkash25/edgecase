@@ -1,6 +1,6 @@
 import { normalizeAnswer } from "@/lib/matching";
 
-type SupabaseConfig = { url: string; serviceRoleKey: string };
+type SupabaseConfig = { url: string; secretKey: string };
 
 export type PublicPrompt = { id: string; text: string; category: string };
 export type PublicTier = { tier: string; points: number };
@@ -26,18 +26,18 @@ export const promptTimeLimitSeconds = 20;
 
 function getConfig(): SupabaseConfig | null {
   const url = process.env.SUPABASE_URL;
-  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!url && !serviceRoleKey) return null;
-  if (!url || !serviceRoleKey) {
-    throw new Error("Set both SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY.");
+  const secretKey = process.env.SUPABASE_SECRET_KEY;
+  if (!url && !secretKey) return null;
+  if (!url || !secretKey) {
+    throw new Error("Set both SUPABASE_URL and SUPABASE_SECRET_KEY.");
   }
-  return { url: url.replace(/\/$/, ""), serviceRoleKey };
+  return { url: url.replace(/\/$/, ""), secretKey };
 }
 
 export function hasSupabaseConfig() {
   const hasUrl = Boolean(process.env.SUPABASE_URL);
-  const hasKey = Boolean(process.env.SUPABASE_SERVICE_ROLE_KEY);
-  if (hasUrl !== hasKey) throw new Error("Set both SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY.");
+  const hasKey = Boolean(process.env.SUPABASE_SECRET_KEY);
+  if (hasUrl !== hasKey) throw new Error("Set both SUPABASE_URL and SUPABASE_SECRET_KEY.");
   return hasUrl && hasKey;
 }
 
@@ -48,8 +48,7 @@ async function requestSupabase<T>(path: string, init: RequestInit = {}): Promise
     ...init,
     cache: "no-store",
     headers: {
-      apikey: config.serviceRoleKey,
-      Authorization: `Bearer ${config.serviceRoleKey}`,
+      apikey: config.secretKey,
       "Content-Type": "application/json",
       ...init.headers,
     },
